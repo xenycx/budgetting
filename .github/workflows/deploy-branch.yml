@@ -1,5 +1,7 @@
-# Builds the SPA and publishes branch `deploy` (main + built web/dist), which
-# RivetPanel compiles with plain `go build` (its build image has no Node).
+# Builds the SPA and a static linux/amd64 server binary, then publishes branch
+# `deploy` containing only `app`. RivetPanel's build step only marks it
+# executable: its build sandbox has no Node and too little memory to compile
+# the Anthropic SDK.
 name: deploy-branch
 on:
   push:
@@ -25,13 +27,17 @@ jobs:
           go-version-file: go.mod
       - name: Build web
         run: cd web && npm ci --no-audit --no-fund && npm run build
-      - name: Check the server compiles with the embedded SPA
-        run: CGO_ENABLED=0 go build -o /tmp/app ./cmd/server
-      - name: Publish deploy branch
+      - name: Build server (SPA embedded)
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/app ./cmd/server
+      - name: Publish deploy branch (orphan, binary only)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B deploy
-          git add -f web/dist
-          git commit -q -m "deploy: ${GITHUB_SHA::7} with built web/dist"
+          git checkout --orphan deploy
+          git rm -rfq --cached .
+          git clean -fdxq
+          cp /tmp/app ./app && chmod 755 app
+          printf 'Built from %s. Do not edit; see branch main.\n' "$GITHUB_SHA" > README.md
+          git add app README.md
+          git commit -q -m "deploy: ${GITHUB_SHA::7}"
           git push -f origin deploy
