@@ -2,7 +2,7 @@ import { defineNs } from '../define'
 
 export const core = defineNs(
   {
-    app: { name: 'ბიუჯეტი', loading: 'იტვირთება…', language: 'ენა' },
+    app: { name: 'ქისა', loading: 'იტვირთება…', language: 'ენა' },
     common: {
       save: 'შენახვა',
       cancel: 'გაუქმება',
@@ -15,7 +15,7 @@ export const core = defineNs(
     },
   },
   {
-    app: { name: 'Budgetting', loading: 'Loading…', language: 'Language' },
+    app: { name: 'Qisa', loading: 'Loading…', language: 'Language' },
     common: {
       save: 'Save',
       cancel: 'Cancel',

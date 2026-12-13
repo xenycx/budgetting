@@ -1,4 +1,4 @@
-# Budgetting — `docker compose up -d --build` (reads ./.env).
+# Qisa (ქისა) — `docker compose up -d --build` (reads ./.env).
 # Postgres and the app are bound to 127.0.0.1; only Caddy (80/443) is public.
 name: budgetting
 

@@ -1,4 +1,4 @@
-# Budgetting — TLS reverse proxy. APP_DOMAIN comes from .env.
+# Qisa (ქისა) — TLS reverse proxy. APP_DOMAIN comes from .env.
 # A public domain gets an automatic Let's Encrypt certificate; "localhost"
 # gets Caddy's internal CA (trust it with `docker compose exec caddy caddy trust`).
 {

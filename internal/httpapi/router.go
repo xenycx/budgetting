@@ -160,6 +160,14 @@ func SPA(dist fs.FS) gin.HandlerFunc {
 				fileServer.ServeHTTP(c.Writer, c.Request)
 				return
 			}
+			// Static pages outside the SPA (e.g. /privacy → privacy.html).
+			if !strings.Contains(clean, ".") {
+				if st, err := fs.Stat(dist, clean+".html"); err == nil && !st.IsDir() {
+					c.Header("Cache-Control", "no-cache")
+					c.FileFromFS(clean+".html", http.FS(dist))
+					return
+				}
+			}
 			// Missing static asset → real 404 instead of HTML.
 			if strings.HasPrefix(clean, "assets/") || strings.Contains(clean[strings.LastIndex(clean, "/")+1:], ".") {
 				c.Status(http.StatusNotFound)
@@ -171,6 +179,6 @@ func SPA(dist fs.FS) gin.HandlerFunc {
 	}
 }
 
-const placeholderHTML = `<!doctype html><html lang="ka"><meta charset="utf-8"><title>Budgetting</title>
+const placeholderHTML = `<!doctype html><html lang="ka"><meta charset="utf-8"><title>Qisa · ქისა</title>
 <body style="background:#08090C;color:#A1A1AA;font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
 <p>Web app not built yet — run <code>make web</code>.</p></body></html>`

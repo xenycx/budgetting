@@ -1,4 +1,4 @@
-// Command server runs the Budgetting API + embedded SPA.
+// Command server runs the Qisa (ქისა) API + embedded SPA.
 //
 //	server                 run HTTP server (applies pending migrations first)
 //	server migrate up      apply all migrations

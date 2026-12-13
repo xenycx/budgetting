@@ -18,7 +18,7 @@ COPY --from=web /src/web/dist ./web/dist
 RUN go build -ldflags="-s -w" -o /out/server ./cmd/server && mkdir -p /out/secrets
 
 FROM gcr.io/distroless/static-debian12:nonroot
-LABEL org.opencontainers.image.title="Budgetting" \
+LABEL org.opencontainers.image.title="Qisa" \
       org.opencontainers.image.description="Bilingual household budgeting app (Go + React)"
 COPY --from=build /out/server /server
 # Writable by nonroot so APP_SECRETS_DIR=/secrets can generate secrets on first start.

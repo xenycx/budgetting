@@ -23,6 +23,7 @@ func TestHealthAndSPA(t *testing.T) {
 		"index.html":      {Data: []byte("<html>app</html>")},
 		"assets/app-1.js": {Data: []byte("console.log(1)")},
 		"favicon.svg":     {Data: []byte("<svg/>")},
+		"privacy.html":    {Data: []byte("<html>privacy policy</html>")},
 	}
 	e := New(Deps{}, Guards{}, dist, ModuleFunc(func(r *Routes) {
 		r.Public.GET("/ping", func(c *gin.Context) { OK(c, gin.H{"pong": true}) })
@@ -54,6 +55,10 @@ func TestHealthAndSPA(t *testing.T) {
 	}
 	if w := do(e, "GET", "/assets/app-1.js"); w.Code != 200 || w.Header().Get("Cache-Control") == "" {
 		t.Fatalf("asset %d", w.Code)
+	}
+	// Static pages are served without the .html suffix.
+	if w := do(e, "GET", "/privacy"); w.Code != 200 || !strings.Contains(w.Body.String(), "privacy policy") {
+		t.Fatalf("privacy %d %s", w.Code, w.Body)
 	}
 	if w := do(e, "GET", "/assets/missing.js"); w.Code != 404 {
 		t.Fatalf("missing asset %d", w.Code)

@@ -3,7 +3,7 @@ import { defineNs } from '../define'
 // Namespace "shell" — app shell, design-system primitives and chart kit (owner: A9).
 export const shell = defineNs(
   {
-    brand: 'ბიუჯეტი',
+    brand: 'ქისა',
     nav: { label: 'მთავარი ნავიგაცია', dashboard: 'მთავარი', budgets: 'ბიუჯეტი', income: 'შემოსავალი', members: 'წევრები' },
     ask: 'ჰკითხე აგენტს…',
     askLabel: 'აგენტის გახსნა',
@@ -64,7 +64,7 @@ export const shell = defineNs(
     },
   },
   {
-    brand: 'Budgetting',
+    brand: 'Qisa',
     nav: { label: 'Main navigation', dashboard: 'Dashboard', budgets: 'Budgets', income: 'Income', members: 'Members' },
     ask: 'Ask the agent…',
     askLabel: 'Open the agent',
