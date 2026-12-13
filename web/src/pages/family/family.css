@@ -85,3 +85,9 @@
   .fam-invite__row { flex-direction: column; }
   .fam-invite__row .ui-btn { width: 100%; }
 }
+
+/* join requests (admin) */
+.fam-reqs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fam-req { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--fill-subtle); }
+.fam-req__who { flex: 1; min-width: 0; }
+.fam-req__act { display: flex; gap: 6px; }

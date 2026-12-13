@@ -126,10 +126,13 @@ type Provider interface {
 // Error is a provider failure safe to show to the user (no secrets, no
 // upstream bodies).
 type Error struct {
-	Code    string // ai_auth_failed | ai_rate_limited | ai_unavailable | ai_bad_request | ai_error
+	Code    string // ai_auth_failed | ai_rate_limited | ai_unavailable | ai_bad_request | ai_no_credit | ai_model_unknown | ai_error
 	Message string
-	Status  int // upstream HTTP status when known
-	Err     error
+	// Detail is the provider's own error type and message (never the key or
+	// the request), for the server log only.
+	Detail string
+	Status int // upstream HTTP status when known
+	Err    error
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }

@@ -42,6 +42,9 @@ const (
 	ErrCodeDenied          = "denied"
 	ErrCodeOAuthFailed     = "oauth_failed"
 	ErrCodeEmailUnverified = "email_unverified"
+	// ErrCodeJoinRequested: not invited, but the household takes join
+	// requests and this sign-in was recorded as one for an admin to approve.
+	ErrCodeJoinRequested = "join_requested"
 )
 
 // ErrNoToken is returned by TokenSource when the user has no stored Google token.
@@ -248,6 +251,14 @@ func (s *Service) callback(c *gin.Context) {
 
 	res, err := s.signIn(ctx, id, tok)
 	if errors.Is(err, errNotInvited) {
+		requested, rerr := s.recordJoinRequest(ctx, id)
+		if rerr != nil {
+			s.log.Warn("googleauth: join request not saved", "err", rerr)
+		}
+		if requested {
+			s.fail(c, ErrCodeJoinRequested, nil)
+			return
+		}
 		s.fail(c, ErrCodeNotInvited, nil)
 		return
 	}
@@ -570,4 +581,29 @@ func (p *persistingSource) Token() (*oauth2.Token, error) {
 		p.lastAccess = t.AccessToken
 	}
 	return t, nil
+}
+
+// recordJoinRequest keeps an uninvited sign-in as a join request when the
+// household allows requests (household_settings.allow_join_requests). It
+// grants nothing: an admin must approve it. Repeated sign-ins refresh it.
+func (s *Service) recordJoinRequest(ctx context.Context, id Identity) (bool, error) {
+	var allow bool
+	err := s.pool.QueryRow(ctx, "SELECT allow_join_requests FROM household_settings LIMIT 1").Scan(&allow)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !allow) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	name, avatar := id.Name, id.Picture
+	if len(name) > 200 {
+		name = name[:200]
+	}
+	if len(avatar) > 2000 {
+		avatar = ""
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO join_requests (email, name, avatar_url) VALUES ($1, $2, $3)
+		ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, avatar_url = EXCLUDED.avatar_url, requested_at = now()`,
+		id.Email, name, avatar)
+	return err == nil, err
 }

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getMembersReport, type MembersReport } from '../../api/fx'
-import { inviteMember, listMembers, removeMember, setMemberRole, type Member } from '../../api/members'
+import { approveJoinRequest, declineJoinRequest, inviteMember, listJoinRequests, listMembers, removeMember, setJoinRequests, setMemberRole, type JoinRequests, type Member } from '../../api/members'
 import { useSession } from '../../app/session'
 import { AppShell } from '../../components'
-import { Button, dayMonth, EmptyState, Glass, Icon, IconButton, Input, Modal, Money, Skeleton, showToast, useDismiss, usePreferences, type IconName } from '../../design'
+import { Button, dayMonth, EmptyState, Glass, Icon, IconButton, Input, Modal, Money, Skeleton, showToast, Switch, useDismiss, usePreferences, type IconName } from '../../design'
 import { useI18n } from '../../i18n'
 import { useLedgerChanged } from '../income/hooks'
 import { familyRows, initials, isEmail, label, rowActions, targetRole, type FamilyRow, type RowAction } from './model'
@@ -141,6 +141,7 @@ export default function FamilyPage() {
         </div>
 
         <aside className="fam__side">
+          {isAdmin && <JoinRequestsCard onApproved={(m) => setMembers((xs) => [...(xs ?? []).filter((x) => x.email !== m.email), m])} />}
           <SpendingCard report={report} />
           <Glass as="section" pad="md" animateIn index={2} className="fam-card" aria-labelledby="fam-how-title">
             <h2 id="fam-how-title" className="fam-card__title">
@@ -353,6 +354,83 @@ function SpendingCard({ report }: { report: MembersReport | null }) {
               </li>
             ))}
           </ul>
+        </>
+      )}
+    </Glass>
+  )
+}
+
+/** Admin: whether strangers may ask to join, and the requests waiting for a decision. */
+function JoinRequestsCard({ onApproved }: { onApproved: (m: Member) => void }) {
+  const { t } = useI18n()
+  const f = t.family.requests
+  const [data, setData] = useState<JoinRequests | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  useEffect(() => {
+    listJoinRequests()
+      .then(setData)
+      .catch(() => setData(null))
+  }, [])
+  const toggle = async (on: boolean) => {
+    setBusy('toggle')
+    try {
+      setData(await setJoinRequests(on))
+    } catch {
+      showToast({ message: t.common.error, tone: 'over' })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const decide = async (email: string, approve: boolean) => {
+    setBusy(email)
+    try {
+      if (approve) onApproved(await approveJoinRequest(email))
+      else await declineJoinRequest(email)
+      setData((d) => (d ? { ...d, items: d.items.filter((r) => r.email !== email) } : d))
+      showToast({ message: approve ? f.approved(email) : f.declined(email) })
+    } catch {
+      showToast({ message: t.common.error, tone: 'over' })
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <Glass as="section" pad="md" animateIn index={1} className="fam-card" aria-labelledby="fam-req-title">
+      <h2 id="fam-req-title" className="fam-card__title">
+        {f.title}
+        {!!data?.items.length && <span className="fam-count num">{data.items.length}</span>}
+      </h2>
+      {!data ? (
+        <Skeleton height={40} radius={10} />
+      ) : (
+        <>
+          <Switch checked={data.allow_join_requests} onChange={(v) => void toggle(v)} disabled={busy === 'toggle'} label={f.allow} description={data.allow_join_requests ? f.onHint : f.offHint} />
+          {data.allow_join_requests &&
+            (data.items.length === 0 ? (
+              <p className="fam-card__sub">{f.none}</p>
+            ) : (
+              <ul className="fam-reqs">
+                {data.items.map((r) => (
+                  <li key={r.email} className="fam-req">
+                    <div className="fam-req__who">
+                      <div className="fam-row__label">{r.name || r.email}</div>
+                      <div className="fam-row__sub">
+                        {r.name && <span className="fam-row__email">{r.email} · </span>}
+                        <span className="num">{dayMonth(r.requested_at, t.shell)}</span>
+                      </div>
+                    </div>
+                    <div className="fam-req__act">
+                      <Button size="sm" onClick={() => void decide(r.email, false)} disabled={busy != null}>
+                        {f.decline}
+                      </Button>
+                      <Button size="sm" variant="primary" icon="check" onClick={() => void decide(r.email, true)} loading={busy === r.email}>
+                        {f.approve}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ))}
         </>
       )}
     </Glass>

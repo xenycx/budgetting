@@ -12,6 +12,7 @@ import { onboarding } from './ns/onboarding'
 import { login } from './ns/login'
 import { setup } from './ns/setup'
 import { shell } from './ns/shell'
+import { sms } from './ns/sms'
 import type { Widen } from './define'
 
 export const ka = {
@@ -28,6 +29,7 @@ export const ka = {
   onboarding: onboarding.ka,
   setup: setup.ka,
   agent: agent.ka,
+  sms: sms.ka,
 }
 
 export type Dict = Widen<typeof ka>

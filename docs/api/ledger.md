@@ -76,7 +76,7 @@ Order: groceries, utilities, transport, dining, tickets, health (colour slot = p
 - `fx_rate_micros` = GEL per 1 unit × 1 000 000 of the NBG rate valid on the **Tbilisi calendar
   day of `occurred_at`** (1 000 000 for GEL). `amount_gel_minor = amount_minor × rate / 10⁶`,
   half-even. Reports and totals use `amount_gel_minor`.
-- `source`: `manual` (UI), `agent` (AI agent after confirmation), `income_rule` (income engine).
+- `source`: `manual` (UI), `agent` (AI agent after confirmation), `income_rule` (income engine), `sms` (bank SMS forwarded by the phone, see `sms.md`).
 - `bill_id`: set when the expense pays a bill (makes that bill occurrence "Paid · linked to expense").
 - `category` is `null` for income without a category.
 

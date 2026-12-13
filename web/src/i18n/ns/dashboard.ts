@@ -34,6 +34,7 @@ export const dashboard = defineNs(
     noBudgetBody: 'დააყენეთ ლიმიტები კატეგორიების მიხედვით.',
     setBudgets: 'ლიმიტების დაყენება',
     recent: 'ბოლო ტრანზაქციები',
+    editRow: (name: string) => `შეცვლა: ${name}`,
     noRecent: 'ამ თვეში ტრანზაქციები არ არის',
     noRecentBody: 'დაამატეთ პირველი ჩანაწერი.',
     upcoming: 'მომდევნო 14 დღე',
@@ -47,6 +48,8 @@ export const dashboard = defineNs(
     loadError: 'მთავარი გვერდი ვერ ჩაიტვირთა',
     modal: {
       title: 'ჩანაწერის დამატება',
+      editTitle: 'ჩანაწერის შეცვლა',
+      delete: 'წაშლა',
       type: 'ჩანაწერის ტიპი',
       expense: 'ხარჯი',
       income: 'შემოსავალი',
@@ -70,6 +73,7 @@ export const dashboard = defineNs(
     toast: {
       added: 'ჩანაწერი დაემატა',
       removed: 'ჩანაწერი წაიშალა',
+      saved: 'ცვლილება შენახულია',
     },
     cust: {
       title: 'მორგება',
@@ -121,6 +125,7 @@ export const dashboard = defineNs(
     noBudgetBody: 'Set limits per category to track your spending.',
     setBudgets: 'Set budgets',
     recent: 'Recent transactions',
+    editRow: (name: string) => `Edit ${name}`,
     noRecent: 'No transactions this month',
     noRecentBody: 'Add your first entry.',
     upcoming: 'Next 14 days',
@@ -134,6 +139,8 @@ export const dashboard = defineNs(
     loadError: "Couldn't load the dashboard",
     modal: {
       title: 'Add entry',
+      editTitle: 'Edit entry',
+      delete: 'Delete',
       type: 'Entry type',
       expense: 'Expense',
       income: 'Income',
@@ -157,6 +164,7 @@ export const dashboard = defineNs(
     toast: {
       added: 'Entry added',
       removed: 'Entry removed',
+      saved: 'Changes saved',
     },
     cust: {
       title: 'Customize',

@@ -123,6 +123,15 @@ func (f *Fake) Stream(ctx context.Context, req Request, onText func(string)) (Re
 		return f.reply(onText, summarizeResults(results, en)), nil
 	}
 
+	if call, ok := fakeBudgetCall(req.Tools, text.String(), en); ok {
+		return Response{
+			Message:    Message{Role: RoleAssistant, Content: []Block{{Type: BlockToolUse, ToolUseID: "toolu_fake_budgets", ToolName: call.Name, Input: call.Input}}},
+			ToolCalls:  []ToolCall{call},
+			StopReason: StopToolUse,
+			Model:      "fake",
+		}, nil
+	}
+
 	if len(images) > 0 {
 		var calls []FakeCall
 		for i, img := range images {
@@ -394,4 +403,44 @@ func ReadFixture(data []byte) (Fixture, bool) {
 		p += 12 + n
 	}
 	return Fixture{}, false
+}
+
+// fakeBudgetCall answers a budget suggestion request (the set_budgets tool):
+// 70% of the money left after bills split evenly, whole tens of GEL; 100 GEL
+// each when nothing is left.
+func fakeBudgetCall(tools []Tool, text string, en bool) (ToolCall, bool) {
+	var slugs []string
+	for _, t := range tools {
+		if t.Name != "set_budgets" {
+			continue
+		}
+		limits, _ := t.Schema["properties"].(map[string]any)["limits"].(map[string]any)
+		props, _ := limits["properties"].(map[string]any)
+		for k := range props {
+			slugs = append(slugs, k)
+		}
+	}
+	if len(slugs) == 0 {
+		return ToolCall{}, false
+	}
+	var facts struct {
+		Free int64 `json:"free_after_bills_gel"`
+	}
+	if i := strings.Index(text, "{"); i >= 0 {
+		_ = json.Unmarshal([]byte(strings.TrimSpace(text[i:])), &facts)
+	}
+	each := int64(100)
+	if facts.Free > 0 {
+		each = facts.Free * 70 / 100 / int64(len(slugs)) / 10 * 10
+	}
+	limits := map[string]int64{}
+	for _, s := range slugs {
+		limits[s] = each
+	}
+	note := "თანაბრად გავანაწილე გადასახადების შემდეგ დარჩენილი თანხის 70%."
+	if en {
+		note = "Split 70% of what is left after bills evenly."
+	}
+	in, _ := json.Marshal(map[string]any{"limits": limits, "note": note})
+	return ToolCall{ID: "toolu_fake_budgets", Name: "set_budgets", Input: in}, true
 }

@@ -17,8 +17,8 @@
 .guide__text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-2); max-width: 62ch; }
 .guide__ok { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--good); }
 .guide__grid { display: grid; gap: 12px; align-items: start; }
-.guide__grid--salary { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 110px; }
-.guide__grid--bill { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 80px; }
+.guide__grid--salary { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 110px; }
+.guide__grid--bill { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) 64px 36px; align-items: start; }
 .guide__bills { display: flex; flex-direction: column; gap: 8px; }
 .guide__more { align-self: flex-start; }
 .guide__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -49,7 +49,9 @@
   .guide__dot.is-on .guide__dot-l { display: inline; }
   .guide__grid--salary { grid-template-columns: 1fr 1fr; }
   .guide__grid--salary > :first-child { grid-column: 1 / -1; }
-  .guide__grid--bill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 8px; }
+  .guide__grid--bill { grid-template-columns: minmax(0, 1fr) 56px 36px; gap: 8px; }
+  .guide__grid--bill > :first-child { grid-column: 1 / -1; }
+  .guide__grid--bill > :nth-child(2) { grid-column: 1 / 2; }
   .guide__budgets { grid-template-columns: 1fr; }
   .guide__invite { flex-direction: column; align-items: stretch; }
   .guide__spacer { display: none; }
@@ -70,3 +72,23 @@
 .guide-card__hint { font-size: 12px; color: var(--muted); }
 .guide-card__bar { height: 4px; border-radius: 2px; background: var(--fill-track); overflow: hidden; }
 .guide-card__bar > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s; }
+
+/* amount + currency picker side by side */
+.guide__amt { display: flex; gap: 6px; min-width: 0; }
+.guide__amt > :first-child { flex: 1; min-width: 0; }
+.guide__cur { flex: none; width: 92px; }
+/* the delete button lines up with the inputs; the first row has labels above */
+.guide__del { align-self: end; margin-bottom: 4px; }
+.guide__bills-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.guide__hint { font-size: 12px; color: var(--muted); margin: 0; }
+
+/* AI suggestion bar and the income − bills − budgets = left summary */
+.guide__sug { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--fill-subtle); }
+.guide__sug-t { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); min-width: 0; flex: 1; }
+.guide__sum { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-top: 12px; border-top: 1px solid var(--divider); }
+.guide__sum > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.guide__sum dt, .guide__sum dd { margin: 0; }
+.guide__sum dd { color: var(--text); }
+.guide__left { margin-top: 4px; font-weight: 600; }
+.guide__left dt, .guide__left dd { color: var(--good, var(--accent)) !important; font-size: 14px; }
+.guide__left.is-over dt, .guide__left.is-over dd { color: var(--over, #f87171) !important; }

@@ -103,3 +103,41 @@ func (v *AnthropicHTTPVerifier) ProbeAnthropic(ctx context.Context, apiKey strin
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	return resp.StatusCode, nil
 }
+
+// AIModel is one model the key may use, as GET /v1/models lists it.
+type AIModel struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	CreatedAt   string `json:"created_at,omitempty"`
+}
+
+// AIModelLister lists the models an Anthropic key can use (newest first).
+// Kept apart from AIVerifier so existing fakes keep compiling.
+type AIModelLister interface {
+	ListAnthropicModels(ctx context.Context, apiKey string) (models []AIModel, status int, err error)
+}
+
+func (v *AnthropicHTTPVerifier) ListAnthropicModels(ctx context.Context, apiKey string) ([]AIModel, int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(v.BaseURL, "/")+"/v1/models?limit=1000", nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("x-api-key", apiKey)
+	req.Header.Set("anthropic-version", "2023-06-01")
+	resp, err := v.Client.Do(req)
+	if err != nil {
+		return nil, 0, fmt.Errorf("setup: anthropic models: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return nil, resp.StatusCode, nil
+	}
+	var out struct {
+		Data []AIModel `json:"data"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, resp.StatusCode, fmt.Errorf("setup: anthropic models: %w", err)
+	}
+	return out.Data, resp.StatusCode, nil
+}

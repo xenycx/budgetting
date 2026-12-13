@@ -160,6 +160,14 @@ function AddButton({ scope, categories, disabled }: { scope: Scope; categories?:
 }
 
 function RecentWithAdd({ data, newId, scope, index }: { data: Parameters<typeof RecentCard>[0]['data']; newId: string | null; scope: Scope; index: number }) {
-  const { openAdd } = useShell()
-  return <RecentCard data={data} newId={newId} onAdd={() => openAdd({ scope, categories: data.budget.categories })} index={index} />
+  const { openAdd, openEdit } = useShell()
+  return (
+    <RecentCard
+      data={data}
+      newId={newId}
+      onAdd={() => openAdd({ scope, categories: data.budget.categories })}
+      onOpen={(tx) => openEdit(tx, { scope, categories: data.budget.categories })}
+      index={index}
+    />
+  )
 }

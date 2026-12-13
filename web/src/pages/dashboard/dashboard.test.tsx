@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { SessionProvider } from '../../app/session'
 import { I18nProvider } from '../../i18n'
 import { dashboardFixture } from './fixture'
+import { tbilisiToday } from './model'
 import DashboardPage from '.'
 
 // ── mocked API ───────────────────────────────────────────────────────────
@@ -128,7 +129,7 @@ describe('DashboardPage', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save entry' }))
     })
     const post = calls.find((c) => c.method === 'POST' && c.url.endsWith('/api/transactions'))!
-    expect(post.body).toEqual({ kind: 'expense', amount_minor: 1250, currency: 'GEL', category: 'dining', occurred_at: '2026-12-13', scope: 'household', merchant: 'Nikora' })
+    expect(post.body).toEqual({ kind: 'expense', amount_minor: 1250, currency: 'GEL', category: 'dining', occurred_at: tbilisiToday(), scope: 'household', merchant: 'Nikora' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(dashCalls().length).toBe(before + 1))
     const toast = await screen.findByText(/Entry added/)

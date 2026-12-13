@@ -254,6 +254,7 @@ confirmed action of its group that is still in the window.
 | 401 / 403 | `unauthorized` / `csrf` | no session / bad CSRF token |
 | 404 | `not_found` | unknown id or another user's action |
 | 409 | `ai_not_configured` | provider `anthropic` without an API key |
+| — | `ai_bad_request` / `ai_no_credit` / `ai_model_unknown` | SSE `error` event: Anthropic refused the request (400), the account has no credit, or the model id doesn't exist; the upstream reason is logged server-side as `detail` |
 | 409 | `action_expired` | confirm of an action older than 30 min |
 | 409 | `action_not_staged` | confirm/reject of an action that is not `staged` |
 | 409 | `action_not_confirmed` | undo of an action that is not `confirmed` |
@@ -263,3 +264,21 @@ confirmed action of its group that is still in the window.
 | 409 | `calendar_not_connected` | calendar tool without a connected Google Calendar |
 | 413 / 422 | `validation` | bad message: empty, too long, > 4 images, image > 5 MiB, not an image, bad `history`/`locale`, unknown JSON field |
 | 502 | `upstream` | Google Calendar or NBG failure on confirm/undo (the confirm was rolled back) |
+
+## POST /api/budgets/suggest — admin
+
+Proposes monthly category budgets (nothing is saved; the guide then `PUT`s envelopes).
+`?locale=ka|en` for the note. The model gets monthly income (active income rules, GEL),
+active bills and 3-month average spend per category, and must call `set_budgets`
+(whole GEL per category slug + a short note). The server clamps the values and scales the total
+down to income − bills. Without a key, or when the model call fails, a built-in split is used
+(80 % of what's left after bills, by fixed weights, rounded to 10 ₾).
+
+```json
+{"source": "ai", "reason": "", "currency": "GEL", "income_minor": 350000, "bills_minor": 154740,
+ "items": [{"category_id": "…", "slug": "groceries", "limit_minor": 60000}], "note": "…"}
+```
+
+- `source`: `ai`, `rules` (`reason`: `ai_not_configured`, an `ai_*` provider code, or `ai_error` for an unusable answer) or `facts`.
+- `?facts=1` returns only `income_minor` and `bills_minor` (`source: "facts"`, no items, no
+  model call): the guide uses it to show "left over" next to already-saved budgets.

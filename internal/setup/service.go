@@ -89,6 +89,7 @@ func (s *Service) Register(r *httpapi.Routes) {
 	// AI key after setup (the /api/setup/* writes close once an ADMIN exists).
 	r.Admin.GET("/settings/ai", s.getAISettings)
 	r.Admin.POST("/settings/ai/verify", s.verifyAI)
+	r.Admin.POST("/settings/ai/models", s.listAIModels)
 	r.Admin.PUT("/settings/ai", s.putAISettings)
 }
 
@@ -361,6 +362,57 @@ func (s *Service) verifyAI(c *gin.Context) {
 		return
 	}
 	httpapi.OK(c, res)
+}
+
+// listAIModels is POST /api/settings/ai/models {"api_key"?}: the models the
+// typed key (or, without one, the stored key) may use, newest first. A
+// verifier without model listing, or the fake provider, gives an empty list.
+func (s *Service) listAIModels(c *gin.Context) {
+	var in struct {
+		APIKey string `json:"api_key"`
+	}
+	if !decodeStrict(c, &in) {
+		return
+	}
+	ctx := c.Request.Context()
+	key := strings.TrimSpace(in.APIKey)
+	if key == "" {
+		eff, err := s.settings.Effective(ctx)
+		if err != nil {
+			httpapi.Fail(c, err)
+			return
+		}
+		key = eff.AIAPIKey.Value.Reveal()
+	}
+	c.Header("Cache-Control", "no-store")
+	lister, ok := s.ai.(AIModelLister)
+	if !ok || key == "" {
+		httpapi.OK(c, gin.H{"items": []AIModel{}})
+		return
+	}
+	if strings.ContainsAny(key, " \t\r\n") || len(key) > 512 {
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"api_key": "contains whitespace or is too long"}))
+		return
+	}
+	models, status, err := lister.ListAnthropicModels(ctx, key)
+	if err != nil {
+		s.log.Warn("anthropic model list failed", "err", err)
+		httpapi.Fail(c, httpapi.NewError(http.StatusBadGateway, httpapi.CodeUpstream, "could not reach Anthropic to list models"))
+		return
+	}
+	switch status {
+	case http.StatusOK:
+	case http.StatusUnauthorized, http.StatusForbidden:
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"api_key": "invalid API key"}))
+		return
+	default:
+		httpapi.Fail(c, httpapi.NewError(http.StatusBadGateway, httpapi.CodeUpstream, fmt.Sprintf("Anthropic answered with status %d; try again later", status)))
+		return
+	}
+	if models == nil {
+		models = []AIModel{}
+	}
+	httpapi.OK(c, gin.H{"items": models})
 }
 
 // VerifyAI probes the provider with the key (anthropic: GET /v1/models).

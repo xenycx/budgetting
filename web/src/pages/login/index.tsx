@@ -32,8 +32,9 @@ export default function LoginPage() {
 
   const href = googleLoginHref(next)
   const state: 'loading' | 'noAdmin' | 'member' | 'denied' | 'form' =
-    loading && !status ? 'loading' : status?.needs_setup ? 'noAdmin' : error === 'not_invited' ? 'denied' : me ? 'member' : 'form'
-  const errorMsg = error && error !== 'not_invited' ? ((KNOWN_ERRORS as readonly string[]).includes(error) ? l.errors[error as (typeof KNOWN_ERRORS)[number]] : l.errors.unknown) : null
+    loading && !status ? 'loading' : status?.needs_setup ? 'noAdmin' : error === 'not_invited' || error === 'join_requested' ? 'denied' : me ? 'member' : 'form'
+  const requested = error === 'join_requested'
+  const errorMsg = error && error !== 'not_invited' && !requested ? ((KNOWN_ERRORS as readonly string[]).includes(error) ? l.errors[error as (typeof KNOWN_ERRORS)[number]] : l.errors.unknown) : null
 
   return (
     <ThemeProvider>
@@ -142,12 +143,12 @@ export default function LoginPage() {
 
               {state === 'denied' && (
                 <div className="lg-swap lg-card__body" key="denied">
-                  <span className="lg-badge lg-badge--over" aria-hidden="true">
-                    <Icon name="alert" size={20} strokeWidth={2} />
+                  <span className={`lg-badge ${requested ? 'lg-badge--warn' : 'lg-badge--over'}`} aria-hidden="true">
+                    <Icon name={requested ? 'info' : 'alert'} size={20} strokeWidth={2} />
                   </span>
                   <div className="lg-card__head">
-                    <h1 className="lg-card__title lg-card__title--over">{l.denied}</h1>
-                    <p className="lg-card__lead">{l.deniedSub}</p>
+                    <h1 className={`lg-card__title ${requested ? 'lg-card__title--sm' : 'lg-card__title--over'}`}>{requested ? l.requested : l.denied}</h1>
+                    <p className="lg-card__lead">{requested ? l.requestedSub : l.deniedSub}</p>
                   </div>
                   <a className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block lg-cta" href={href} onClick={() => setBusy(true)}>
                     {busy ? <Spinner size={16} /> : null}

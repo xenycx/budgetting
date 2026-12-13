@@ -173,7 +173,7 @@ func (a *Anthropic) buildParams(req Request) anthropic.BetaMessageNewParams {
 		p.System = append(p.System, anthropic.BetaTextBlockParam{Text: req.Context})
 	}
 	for _, t := range req.Tools {
-		p.Tools = append(p.Tools, anthropic.BetaToolUnionParam{OfTool: toolParam(t)})
+		p.Tools = append(p.Tools, anthropic.BetaToolUnionParam{OfTool: toolParam(t, supportsStrictTools(a.model))})
 	}
 	for _, m := range req.Messages {
 		p.Messages = append(p.Messages, messageParam(m))
@@ -188,7 +188,22 @@ func (a *Anthropic) buildParams(req Request) anthropic.BetaMessageNewParams {
 	return p
 }
 
-func toolParam(t Tool) *anthropic.BetaToolParam {
+// supportsStrictTools reports models that accept strict tool schemas and
+// eager input streaming; older models answer 400 to both, so they get plain
+// tools (inputs are validated server-side either way).
+func supportsStrictTools(model string) bool {
+	if supportsEffort(model) {
+		return true
+	}
+	for _, p := range []string{"claude-opus-4-1", "claude-sonnet-4-5", "claude-haiku-4-5"} {
+		if strings.HasPrefix(model, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func toolParam(t Tool, strict bool) *anthropic.BetaToolParam {
 	schema := anthropic.BetaToolInputSchemaParam{ExtraFields: map[string]any{}}
 	for k, v := range t.Schema {
 		switch k {
@@ -203,13 +218,16 @@ func toolParam(t Tool) *anthropic.BetaToolParam {
 			schema.ExtraFields[k] = v
 		}
 	}
-	return &anthropic.BetaToolParam{
-		Name:                t.Name,
-		Description:         anthropic.String(t.Description),
-		InputSchema:         schema,
-		Strict:              anthropic.Bool(true),
-		EagerInputStreaming: anthropic.Bool(true),
+	tp := &anthropic.BetaToolParam{
+		Name:        t.Name,
+		Description: anthropic.String(t.Description),
+		InputSchema: schema,
 	}
+	if strict {
+		tp.Strict = anthropic.Bool(true)
+		tp.EagerInputStreaming = anthropic.Bool(true)
+	}
+	return tp
 }
 
 func messageParam(m Message) anthropic.BetaMessageParam {
@@ -314,17 +332,42 @@ func mapAnthropicError(ctx context.Context, err error) error {
 	var apiErr *anthropic.Error
 	if errors.As(err, &apiErr) {
 		st := apiErr.StatusCode
+		detail := upstreamDetail(apiErr.RawJSON())
+		low := strings.ToLower(detail)
 		switch {
+		case strings.Contains(low, "credit balance") || strings.Contains(low, "billing"):
+			return &Error{Code: "ai_no_credit", Message: "the AI account has no credit left", Status: st, Detail: detail, Err: err}
+		case st == http.StatusNotFound && strings.Contains(low, "model"):
+			return &Error{Code: "ai_model_unknown", Message: "the AI provider does not know the chosen model", Status: st, Detail: detail, Err: err}
 		case st == http.StatusUnauthorized || st == http.StatusForbidden:
 			return &Error{Code: "ai_auth_failed", Message: "the AI provider rejected the API key", Status: st, Err: err}
 		case st == http.StatusTooManyRequests:
 			return &Error{Code: "ai_rate_limited", Message: "the AI provider is rate limiting requests; try again shortly", Status: st, Err: err}
 		case st == http.StatusBadRequest || st == http.StatusNotFound || st == http.StatusRequestEntityTooLarge:
-			return &Error{Code: "ai_bad_request", Message: "the AI provider rejected the request", Status: st, Err: err}
+			return &Error{Code: "ai_bad_request", Message: "the AI provider rejected the request", Status: st, Detail: detail, Err: err}
 		case st >= 500:
 			return &Error{Code: "ai_unavailable", Message: "the AI provider is unavailable; try again shortly", Status: st, Err: err}
 		}
 		return &Error{Code: "ai_error", Message: "the AI provider returned an error", Status: st, Err: err}
 	}
 	return &Error{Code: "ai_unavailable", Message: "could not reach the AI provider", Err: err}
+}
+
+// upstreamDetail reads "type: message" from an Anthropic error body, capped
+// at 300 bytes. Error bodies carry no key or request content.
+func upstreamDetail(raw string) string {
+	var body struct {
+		Error struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(raw), &body) != nil || body.Error.Type == "" {
+		return ""
+	}
+	d := body.Error.Type + ": " + body.Error.Message
+	if len(d) > 300 {
+		d = d[:300]
+	}
+	return d
 }

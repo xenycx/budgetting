@@ -11,6 +11,7 @@ import { onboarding } from './ns/onboarding'
 import { login } from './ns/login'
 import { setup } from './ns/setup'
 import { shell } from './ns/shell'
+import { sms } from './ns/sms'
 import type { Dict } from './ka'
 
 export const en: Dict = {
@@ -27,4 +28,5 @@ export const en: Dict = {
   onboarding: onboarding.en,
   setup: setup.en,
   agent: agent.en,
+  sms: sms.en,
 }

@@ -25,6 +25,7 @@ beforeAll(() => {
     if (url.includes('/api/household')) return j({ primary_currency: 'GEL', default_locale: 'en', opening_balance_minor: 250000, opening_balance_at: null, setup_completed_at: null, configured: true, updated_at: '' })
     if (url.includes('/api/calendar/status')) return j({ connected: false, watching: false, push_available: false, last_synced_at: null, fake: true })
     if (url.endsWith('/api/members')) return j({ items: [{ email: 'nino@example.com', status: 'active', role: 'ADMIN', you: true }, { email: 'ana@example.com', status: 'invited' }] })
+    if (url.includes('/api/settings/ai/models')) return j({ items: [{ id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5' }, { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5' }] })
     if (url.includes('/api/settings/ai/verify')) return j({ ok: body.api_key === 'sk-ant-good', provider: 'anthropic', fields: { api_key: { ok: body.api_key === 'sk-ant-good', message: '' } } })
     if (url.includes('/api/settings/ai')) {
       if (method === 'PUT') {
@@ -67,7 +68,9 @@ describe('SettingsPage', () => {
   it('changing only the model keeps the stored key (no api_key sent)', async () => {
     renderPage()
     const card = await aiCard()
-    const model = await within(card).findByDisplayValue('claude-opus-5-5')
+    const model = (await within(card).findByRole('combobox')) as HTMLSelectElement
+    await within(card).findByRole('option', { name: /Claude Sonnet 5\.5/ })
+    expect(model.value).toBe('claude-opus-5-5')
     fireEvent.change(model, { target: { value: 'claude-sonnet-5-5' } })
     await act(async () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Save' }))

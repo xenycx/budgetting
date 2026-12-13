@@ -6,7 +6,7 @@ export type { Currency }
 export type Scope = 'personal' | 'household'
 export type ScopeFilter = 'all' | Scope
 export type TxKind = 'expense' | 'income'
-export type TxSource = 'manual' | 'agent' | 'income_rule'
+export type TxSource = 'manual' | 'agent' | 'income_rule' | 'sms'
 export type CategorySlug = 'groceries' | 'utilities' | 'transport' | 'dining' | 'tickets' | 'health' | (string & {})
 /** Envelope / budget status: warning ≥ 85 %, over > 100 %. */
 export type BudgetStatus = 'ok' | 'warning' | 'over'
@@ -218,3 +218,20 @@ export const getSafeToSpend = (q: { scope?: ScopeFilter } = {}) => get<SafeToSpe
 export function categoryName(c: Pick<Category, 'name_ka' | 'name_en'>, locale: 'ka' | 'en'): string {
   return locale === 'ka' ? c.name_ka : c.name_en
 }
+
+// ── Budget suggestion (admin; first-run guide) ────────────────────────────
+export interface BudgetSuggestion {
+  /** "ai": proposed by the model; "rules": built-in split (see `reason`); "facts": income and bills only. */
+  source: 'ai' | 'rules' | 'facts'
+  reason?: string
+  currency: 'GEL'
+  /** Monthly income and bills in GEL minor units. */
+  income_minor: number
+  bills_minor: number
+  items: { category_id: string; slug: string; limit_minor: number }[]
+  note: string
+}
+/** Proposes a monthly limit per category from income, bills and past spending. Saves nothing. */
+export const suggestBudgets = (locale: 'ka' | 'en') => post<BudgetSuggestion>('/api/budgets/suggest' + qs({ locale }))
+/** Monthly income and bills only (no AI call), for "left over" next to saved budgets. */
+export const budgetFacts = () => post<BudgetSuggestion>('/api/budgets/suggest' + qs({ facts: 1 }))

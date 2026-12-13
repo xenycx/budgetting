@@ -37,6 +37,7 @@ beforeAll(() => {
     if (url.includes('/api/envelopes')) return j({ period: '2026-12', scope: 'household', currency: 'GEL', defaulted: true, closed: false, items: [], totals: {} })
     if (url.endsWith('/api/members')) return j({ items: [{ email: 'nino@example.com', status: 'active', role: 'ADMIN', you: true }] })
     if (url.includes('/api/calendar/status')) return j({ connected: false, watching: false, push_available: false, last_synced_at: null, fake: true })
+    if (url.includes('/api/budgets/suggest')) return j({ source: 'ai', currency: 'GEL', income_minor: 300000, bills_minor: 120000, items: [{ category_id: 'c1', slug: 'groceries', limit_minor: 50000 }], note: 'Mostly groceries.' })
     if (url.includes('/api/categories')) return j({ items: [{ id: 'c1', slug: 'groceries', color_slot: 1, icon: 'cart', name_ka: 'სურსათი', name_en: 'Groceries' }] })
     return new Response('{}', { status: 404 })
   })
@@ -66,7 +67,7 @@ describe('OnboardingGuide', () => {
   it('opens for a new admin at the first step and saves the balance', async () => {
     renderGuide()
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Step 1 of 6')).toBeTruthy()
+    expect(within(dialog).getByText('Step 1 of 7')).toBeTruthy()
     expect(await within(dialog).findByText('How much money do you have now?')).toBeTruthy()
     fireEvent.change(within(dialog).getByLabelText('Current balance'), { target: { value: '2500' } })
     await act(async () => {
@@ -113,20 +114,59 @@ describe('OnboardingGuide', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save and continue' }))
     })
-    expect(calls.find((c) => c.method === 'POST' && c.url.includes('/api/bills'))?.body).toEqual({ name: 'Rent', amount_minor: 120000, due_day: 1, scope: 'household' })
+    expect(calls.find((c) => c.method === 'POST' && c.url.includes('/api/bills'))?.body).toEqual({ name: 'Rent', amount_minor: 120000, currency: 'GEL', due_day: 1, scope: 'household' })
   })
 
-  it('an untouched Budgets step saves the suggested limits', async () => {
+  it('bills: a USD bill, saved bills can be changed and deleted', async () => {
+    const saved = [
+      { id: 'b1', name: 'Rent', amount_minor: 100000, currency: 'GEL', due_day: 1, active: true },
+      { id: 'b2', name: 'Gas', amount_minor: 3000, currency: 'GEL', due_day: 10, active: true },
+    ]
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo, init?: RequestInit) =>
+      String(input).includes('/api/bills') && (init?.method ?? 'GET') === 'GET'
+        ? new Response(JSON.stringify({ items: saved }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : orig(input, init),
+    )
+    try {
+      renderGuide()
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(await within(dialog).findByRole('button', { name: /Bills/ }))
+      expect(((await within(dialog).findByLabelText('Name 1')) as HTMLInputElement).value).toBe('Rent')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Gas' }))
+      fireEvent.change(within(dialog).getByLabelText('Name 2'), { target: { value: 'Claude' } })
+      fireEvent.change(within(dialog).getByLabelText('Amount 2'), { target: { value: '20' } })
+      fireEvent.change(within(dialog).getByLabelText('Currency 2'), { target: { value: 'USD' } })
+      fireEvent.change(within(dialog).getByLabelText('Day 2'), { target: { value: '5' } })
+      fireEvent.change(within(dialog).getByLabelText('Amount 1'), { target: { value: '1100' } })
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save and continue' }))
+      })
+      expect(calls.find((c) => c.method === 'DELETE')?.url).toContain('/api/bills/b2')
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ name: 'Rent', amount_minor: 110000, currency: 'GEL', due_day: 1 })
+      expect(calls.find((c) => c.method === 'POST' && c.url.includes('/api/bills'))?.body).toEqual({ name: 'Claude', amount_minor: 2000, currency: 'USD', due_day: 5, scope: 'household' })
+    } finally {
+      vi.stubGlobal('fetch', orig)
+    }
+  })
+
+  it('the Budgets step asks the AI, shows what is left, and saves the suggestion', async () => {
     renderGuide()
     const dialog = await screen.findByRole('dialog')
     await within(dialog).findByText('How much money do you have now?')
     fireEvent.click(within(dialog).getByRole('button', { name: /Budgets/ }))
     await within(dialog).findByText('Budgets by category')
+    expect(await within(dialog).findByText('Mostly groceries.')).toBeTruthy()
+    // 3 000 income − 1 200 bills − 500 budget = 1 300 left
+    expect(within(dialog).getByText('Left over').nextSibling?.textContent).toMatch(/^1,300\.00\s₾$/)
+    fireEvent.change(within(dialog).getByLabelText(/Groceries/), { target: { value: '2000' } })
+    expect(within(dialog).getByText('Over your income by').nextSibling?.textContent).toMatch(/^200\.00\s₾$/)
+    fireEvent.change(within(dialog).getByLabelText(/Groceries/), { target: { value: '500' } })
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save and continue' }))
     })
-    expect(calls.find((c) => c.method === 'PUT' && c.url.includes('/api/envelopes'))?.body).toEqual({ items: [{ category_id: 'c1', limit_minor: 60000, rollover: true }] })
-    expect(await within(dialog).findByText('Invite your family')).toBeTruthy()
+    expect(calls.find((c) => c.method === 'PUT' && c.url.includes('/api/envelopes'))?.body).toEqual({ items: [{ category_id: 'c1', limit_minor: 50000, rollover: true }] })
+    expect(await within(dialog).findByText('Import bank SMS automatically')).toBeTruthy()
   })
 
   it('"Don’t show again" saves the flag; "Later" only hides it for the session', async () => {
@@ -146,7 +186,7 @@ describe('OnboardingGuide', () => {
     me = { ...me, role: 'MEMBER' }
     renderGuide()
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Step 1 of 2')).toBeTruthy()
+    expect(within(dialog).getByText('Step 1 of 3')).toBeTruthy()
     cleanup()
     onboarded = true
     await loadPreferences(true)

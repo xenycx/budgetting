@@ -65,6 +65,10 @@ func (s *Service) Register(r *httpapi.Routes) {
 	r.Admin.POST("/members", s.add)
 	r.Admin.PATCH("/members/:email", s.setRole)
 	r.Admin.DELETE("/members/:email", s.remove)
+	r.Admin.GET("/join-requests", s.listRequests)
+	r.Admin.PUT("/join-requests/settings", s.putRequestSettings)
+	r.Admin.POST("/join-requests/:email/approve", s.approveRequest)
+	r.Admin.DELETE("/join-requests/:email", s.declineRequest)
 }
 
 // lastAdminMsg is the 409 message when a change would leave no ADMIN.
@@ -178,44 +182,51 @@ func (s *Service) add(c *gin.Context) {
 	p := auth.MustUser(c)
 	var out Member
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := dbq.New(tx)
-		onList, err := q.IsWhitelisted(ctx, email)
-		if err != nil {
-			return err
-		}
-		u, err := q.GetUserByEmail(ctx, email)
-		hasUser := err == nil
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		switch {
-		case hasUser && (u.Role == auth.RoleAdmin || onList):
-			return httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, "this email already belongs to a household member")
-		case onList:
-			return httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, "this email is already invited")
-		}
-		inviter := p.ID
-		w, err := q.AddWhitelist(ctx, dbq.AddWhitelistParams{Email: email, InvitedBy: &inviter})
-		if err != nil {
-			return err
-		}
-		at := w.CreatedAt
-		if hasUser { // previously removed member whose row was kept: access restored
-			out = fromUser(u)
-		} else {
-			out = Member{Email: w.Email, Status: StatusInvited}
-		}
-		out.InvitedAt = &at
-		after, _ := json.Marshal(map[string]any{"email": email, "restored_user": hasUser})
-		return q.InsertAudit(ctx, dbq.InsertAuditParams{
-			UserID: &inviter, Actor: "user", Action: "member.invite", Entity: "member", EntityID: email, After: after,
-		})
+		var err error
+		out, err = invite(ctx, tx, p.ID, email, "member.invite")
+		return err
 	})
 	if err != nil {
 		httpapi.Fail(c, err)
 		return
 	}
 	httpapi.Created(c, out)
+}
+
+// invite puts email on the whitelist inside tx and audits it under action.
+func invite(ctx context.Context, tx pgx.Tx, inviter uuid.UUID, email, action string) (Member, error) {
+	var out Member
+	q := dbq.New(tx)
+	onList, err := q.IsWhitelisted(ctx, email)
+	if err != nil {
+		return out, err
+	}
+	u, err := q.GetUserByEmail(ctx, email)
+	hasUser := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, err
+	}
+	switch {
+	case hasUser && (u.Role == auth.RoleAdmin || onList):
+		return out, httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, "this email already belongs to a household member")
+	case onList:
+		return out, httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, "this email is already invited")
+	}
+	w, err := q.AddWhitelist(ctx, dbq.AddWhitelistParams{Email: email, InvitedBy: &inviter})
+	if err != nil {
+		return out, err
+	}
+	at := w.CreatedAt
+	if hasUser { // previously removed member whose row was kept: access restored
+		out = fromUser(u)
+	} else {
+		out = Member{Email: w.Email, Status: StatusInvited}
+	}
+	out.InvitedAt = &at
+	after, _ := json.Marshal(map[string]any{"email": email, "restored_user": hasUser})
+	return out, q.InsertAudit(ctx, dbq.InsertAuditParams{
+		UserID: &inviter, Actor: "user", Action: action, Entity: "member", EntityID: email, After: after,
+	})
 }
 
 func (s *Service) remove(c *gin.Context) {

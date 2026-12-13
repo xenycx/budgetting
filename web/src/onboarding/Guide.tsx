@@ -5,18 +5,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { notifyLedgerChanged } from '../api/agent'
 import { getCalendarStatus } from '../api/calendar'
+import { getSmsStatus } from '../api/sms'
+import { SmsImportPanel } from '../components/SmsImport'
 import { ApiError } from '../api/client'
-import { createRule, listRules, tbilisiToday } from '../api/income'
-import { createBill, getEnvelopes, listBills, listCategories, putEnvelopes, type Category, type Envelope } from '../api/ledger'
+import { createRule, listRules, tbilisiToday, updateRule, type IncomeRule } from '../api/income'
+import { createBill, deleteBill, getEnvelopes, listBills, listCategories, putEnvelopes, suggestBudgets, budgetFacts, updateBill, type Bill, type BudgetSuggestion, type Category, type Currency, type Envelope } from '../api/ledger'
 import { inviteMember, listMembers } from '../api/members'
 import { getHousehold, putHousehold, type Household } from '../api/setup'
 import { useSession } from '../app/session'
-import { AmountInput, Button, Field, Icon, Input, minorToDecimal, Modal, parseAmount, setOnboardingDone, showToast, usePreferences } from '../design'
+import { AmountInput, Button, CURRENCIES, currencySymbol, Field, formatMoney, Icon, IconButton, Input, minorToDecimal, Modal, parseAmount, Select, setOnboardingDone, showToast, Skeleton, usePreferences } from '../design'
 import { useI18n } from '../i18n'
 import { isEmail, inviteLink } from '../pages/family/model'
 import { ShareBody } from '../pages/family/Share'
 import { GUIDE_OPEN } from './events'
-import { BILL_PRESETS, buildSteps, firstOpen, parseBills, parseDay, progress, suggestedLimit, type BillRow, type GuideFacts, type GuideStep, type StepId } from './model'
+import { BILL_PRESETS, buildSteps, firstOpen, parseBills, parseDay, planBills, progress, suggestedLimit, type BillRow, type GuideFacts, type GuideStep, type StepId } from './model'
 import { laterThisSession, setGuideProgress } from './store'
 import './guide.css'
 
@@ -25,12 +27,14 @@ interface Loaded {
   household: Household | null
   categories: Category[]
   envelopes: Envelope[]
+  bills: Bill[]
+  rules: IncomeRule[]
 }
 
 async function loadFacts(role: 'ADMIN' | 'MEMBER'): Promise<Loaded> {
   const admin = role === 'ADMIN'
   const period = tbilisiToday().slice(0, 7)
-  const [household, rules, bills, env, members, cal, categories] = await Promise.all([
+  const [household, rules, bills, env, members, cal, categories, sms] = await Promise.all([
     admin ? getHousehold().catch(() => null) : Promise.resolve(null),
     listRules({ scope: 'all' }).catch(() => []),
     admin ? listBills({ scope: 'all', active: true }).catch(() => []) : Promise.resolve([]),
@@ -38,11 +42,14 @@ async function loadFacts(role: 'ADMIN' | 'MEMBER'): Promise<Loaded> {
     admin ? listMembers().catch(() => []) : Promise.resolve([]),
     getCalendarStatus().catch(() => null),
     admin ? listCategories().catch(() => []) : Promise.resolve([]),
+    getSmsStatus().catch(() => null),
   ])
   return {
     household,
     categories,
     envelopes: env?.items ?? [],
+    bills,
+    rules,
     facts: {
       role,
       openingBalanceMinor: household?.opening_balance_minor ?? null,
@@ -51,6 +58,7 @@ async function loadFacts(role: 'ADMIN' | 'MEMBER'): Promise<Loaded> {
       budgetLimitMinor: (env?.items ?? []).reduce((a, e) => a + e.limit_minor, 0),
       people: members.length,
       calendarConnected: !!cal?.connected,
+      smsReceived: !!sms?.enabled && sms.messages.length > 0,
     },
   }
 }
@@ -98,8 +106,9 @@ export function OnboardingGuide() {
   }, [loaded, onboardingDone, role, refresh])
 
   useEffect(() => {
-    const on = () => {
-      void refresh().then((st) => st && setI(firstOpen(st)))
+    const on = (e: Event) => {
+      const restart = !!(e as CustomEvent<{ restart?: boolean }>).detail?.restart
+      void refresh().then((st) => st && setI(restart ? 0 : firstOpen(st)))
       setOpen(true)
     }
     window.addEventListener(GUIDE_OPEN, on)
@@ -240,11 +249,13 @@ function StepBody({ id, done, data, register }: { id: StepId; done: boolean; dat
     case 'balance':
       return <BalanceStep data={data} register={register} />
     case 'salary':
-      return <SalaryStep done={done} register={register} />
+      return <SalaryStep done={done} data={data} register={register} />
     case 'bills':
-      return <BillsStep register={register} />
+      return <BillsStep data={data} register={register} />
     case 'budgets':
       return <BudgetsStep data={data} register={register} />
+    case 'sms':
+      return <SmsStep />
     case 'family':
       return <FamilyStep />
     case 'calendar':
@@ -311,15 +322,51 @@ function BalanceStep({ data, register }: { data: Loaded; register: Register }) {
   )
 }
 
-function SalaryStep({ done, register }: { done: boolean; register: Register }) {
-  const { t } = useI18n()
+/** Compact GEL / USD / EUR picker for an amount field. */
+function CurrencySelect({ value, onChange, label }: { value: Currency; onChange: (c: Currency) => void; label: string }) {
+  return (
+    <Select
+      className="guide__cur num"
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as Currency)}
+      options={CURRENCIES.map((c) => ({ value: c, label: `${currencySymbol(c)} ${c}` }))}
+    />
+  )
+}
+
+/** Amount field with its currency picker; Field's id / aria props go to the amount input. */
+function AmountCur(p: {
+  id?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
+  'aria-label'?: string
+  value: string
+  onChange: (v: string) => void
+  currency: Currency
+  onCurrency: (c: Currency) => void
+  curLabel: string
+  autoFocus?: boolean
+}) {
+  return (
+    <div className="guide__amt">
+      <AmountInput size="md" id={p.id} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']} aria-label={p['aria-label']} value={p.value} onChange={p.onChange} currency={p.currency} autoFocus={p.autoFocus} />
+      <CurrencySelect value={p.currency} onChange={p.onCurrency} label={p.curLabel} />
+    </div>
+  )
+}
+
+function SalaryStep({ done, data, register }: { done: boolean; data: Loaded; register: Register }) {
+  const { t, locale } = useI18n()
   const g = t.onboarding.salary
-  const [source, setSource] = useState(g.sourceDefault)
-  const [amount, setAmount] = useState('')
-  const [day, setDay] = useState('')
+  // Going through the guide again edits the existing monthly salary instead of adding another one.
+  const rule = data.rules.find((r) => r.active && r.cadence === 'monthly') ?? null
+  const [source, setSource] = useState(rule?.source ?? g.sourceDefault)
+  const [amount, setAmount] = useState(rule ? minorToDecimal(rule.amount_minor, locale) : '')
+  const [cur, setCur] = useState<Currency>(rule?.currency ?? 'GEL')
+  const [day, setDay] = useState(rule?.anchor_day ? String(rule.anchor_day) : '')
   const [err, setErr] = useState<{ amount?: string; day?: string }>({})
   const fail = useSaveError()
-  const cur = 'GEL' as const
   useEffect(() => {
     register(async () => {
       if (!amount.trim() && !day.trim()) return true
@@ -328,8 +375,14 @@ function SalaryStep({ done, register }: { done: boolean; register: Register }) {
       const e = { amount: minor == null || minor <= 0 ? g.amountError : undefined, day: d == null ? g.dayError : undefined }
       setErr(e)
       if (e.amount || e.day) return false
+      const name = source.trim() || g.sourceDefault
       try {
-        await createRule({ source: source.trim() || g.sourceDefault, amount_minor: minor!, currency: cur, cadence: 'monthly', anchor_day: d!, scope: 'household' })
+        if (rule) {
+          if (rule.source === name && rule.amount_minor === minor && rule.currency === cur && rule.anchor_day === d) return true
+          await updateRule(rule.id, { source: name, amount_minor: minor!, currency: cur, anchor_day: d! })
+        } else {
+          await createRule({ source: name, amount_minor: minor!, currency: cur, cadence: 'monthly', anchor_day: d!, scope: 'household' })
+        }
         notifyLedgerChanged('guide')
         return true
       } catch (x) {
@@ -338,17 +391,17 @@ function SalaryStep({ done, register }: { done: boolean; register: Register }) {
       }
     })
     return () => register(null)
-  }, [source, amount, day, cur, register, g, fail])
+  }, [source, amount, day, cur, rule, register, g, fail])
   return (
     <>
       <StepHead title={g.title} body={g.body} />
-      {done && <p className="guide__ok"><Icon name="check" size={14} /> {t.onboarding.done}</p>}
+      {done && <p className="guide__ok"><Icon name="check" size={14} /> {rule ? g.editing : t.onboarding.done}</p>}
       <div className="guide__grid guide__grid--salary">
         <Field label={g.source}>
           <Input value={source} onChange={(e) => setSource(e.target.value)} maxLength={120} />
         </Field>
         <Field label={g.amount} error={err.amount}>
-          <AmountInput size="md" value={amount} onChange={setAmount} currency={cur} autoFocus />
+          <AmountCur value={amount} onChange={setAmount} currency={cur} onCurrency={setCur} curLabel={t.onboarding.currency} autoFocus />
         </Field>
         <Field label={g.day} error={err.day}>
           <Input inputMode="numeric" mono value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="25" />
@@ -358,10 +411,18 @@ function SalaryStep({ done, register }: { done: boolean; register: Register }) {
   )
 }
 
-function BillsStep({ register }: { register: Register }) {
-  const { t } = useI18n()
+const emptyBill = (): BillRow => ({ name: '', amount: '', currency: 'GEL', day: '' })
+
+function BillsStep({ data, register }: { data: Loaded; register: Register }) {
+  const { t, locale } = useI18n()
   const g = t.onboarding.bills
-  const [rows, setRows] = useState<BillRow[]>([{ name: '', amount: '', day: '' }, { name: '', amount: '', day: '' }])
+  const saved = data.bills
+  // Saved bills come back as editable rows (with their id); one empty row to add a new one.
+  const [rows, setRows] = useState<BillRow[]>(() => [
+    ...saved.map((b) => ({ id: b.id, name: b.name, amount: minorToDecimal(b.amount_minor, locale), currency: b.currency, day: String(b.due_day) })),
+    emptyBill(),
+    ...(saved.length ? [] : [emptyBill()]),
+  ])
   const [errors, setErrors] = useState<Record<number, 'name' | 'amount' | 'day'>>({})
   const fail = useSaveError()
   const set = (k: number, patch: Partial<BillRow>) => {
@@ -372,20 +433,30 @@ function BillsStep({ register }: { register: Register }) {
       return n
     })
   }
+  const removeRow = (k: number) => {
+    setRows((rs) => {
+      const next = rs.filter((_, j) => j !== k)
+      return next.length ? next : [emptyBill()]
+    })
+    setErrors({})
+  }
   const addPreset = (name: string) =>
     setRows((rs) => {
       if (rs.some((r) => r.name === name)) return rs
-      const empty = rs.findIndex((r) => !r.name.trim() && !r.amount.trim() && !r.day.trim())
-      return empty >= 0 ? rs.map((r, j) => (j === empty ? { ...r, name } : r)) : [...rs, { name, amount: '', day: '' }]
+      const empty = rs.findIndex((r) => !r.id && !r.name.trim() && !r.amount.trim() && !r.day.trim())
+      return empty >= 0 ? rs.map((r, j) => (j === empty ? { ...r, name } : r)) : [...rs, { ...emptyBill(), name }]
     })
   useEffect(() => {
     register(async () => {
       const { bills, errors: e } = parseBills(rows)
       setErrors(e)
       if (Object.keys(e).length) return false
+      const plan = planBills(bills, saved)
       try {
-        for (const b of bills) await createBill({ ...b, scope: 'household' })
-        if (bills.length) notifyLedgerChanged('guide')
+        for (const id of plan.remove) await deleteBill(id)
+        for (const u of plan.update) await updateBill(u.id, u.patch)
+        for (const b of plan.create) await createBill({ ...b, scope: 'household' })
+        if (plan.remove.length || plan.update.length || plan.create.length) notifyLedgerChanged('guide')
         return true
       } catch (x) {
         fail(x)
@@ -393,7 +464,7 @@ function BillsStep({ register }: { register: Register }) {
       }
     })
     return () => register(null)
-  }, [rows, register, fail])
+  }, [rows, saved, register, fail])
   return (
     <>
       <StepHead title={g.title} body={g.body} />
@@ -408,23 +479,27 @@ function BillsStep({ register }: { register: Register }) {
       </div>
       <div className="guide__bills">
         {rows.map((r, k) => (
-          <div key={k} className="guide__grid guide__grid--bill">
+          <div key={r.id ?? `new-${k}`} className="guide__grid guide__grid--bill">
             <Field label={k === 0 ? g.name : undefined} error={errors[k] === 'name' ? g.errors.name : undefined}>
               <Input value={r.name} onChange={(e) => set(k, { name: e.target.value })} aria-label={`${g.name} ${k + 1}`} maxLength={120} />
             </Field>
             <Field label={k === 0 ? g.amount : undefined} error={errors[k] === 'amount' ? g.errors.amount : undefined}>
-              <AmountInput size="md" value={r.amount} onChange={(v) => set(k, { amount: v })} currency="GEL" aria-label={`${g.amount} ${k + 1}`} />
+              <AmountCur value={r.amount} onChange={(v) => set(k, { amount: v })} currency={r.currency ?? 'GEL'} onCurrency={(c) => set(k, { currency: c })} aria-label={`${g.amount} ${k + 1}`} curLabel={`${t.onboarding.currency} ${k + 1}`} />
             </Field>
             <Field label={k === 0 ? g.day : undefined} error={errors[k] === 'day' ? g.errors.day : undefined}>
               <Input inputMode="numeric" mono value={r.day} onChange={(e) => set(k, { day: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-label={`${g.day} ${k + 1}`} placeholder="1" />
             </Field>
+            <IconButton icon="trash" label={g.remove(r.name || String(k + 1))} onClick={() => removeRow(k)} className="guide__del" />
           </div>
         ))}
-        {rows.length < 6 && (
-          <Button size="sm" icon="plus" onClick={() => setRows((rs) => [...rs, { name: '', amount: '', day: '' }])} className="guide__more">
-            {g.more}
-          </Button>
-        )}
+        <div className="guide__bills-foot">
+          {rows.length < 12 && (
+            <Button size="sm" icon="plus" onClick={() => setRows((rs) => [...rs, emptyBill()])} className="guide__more">
+              {g.more}
+            </Button>
+          )}
+          {saved.length > 0 && <span className="guide__hint">{g.savedHint}</span>}
+        </div>
       </div>
     </>
   )
@@ -434,14 +509,44 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
   const { t, locale } = useI18n()
   const g = t.onboarding.budgets
   const fail = useSaveError()
+  const hasSaved = data.envelopes.some((e) => e.limit_minor > 0)
   const [vals, setVals] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       data.categories.map((c) => {
         const e = data.envelopes.find((x) => x.category_id === c.id)
-        return [c.id, minorToDecimal(e && e.limit_minor > 0 ? e.limit_minor : suggestedLimit(c.slug), locale)]
+        return [c.id, e && e.limit_minor > 0 ? minorToDecimal(e.limit_minor, locale) : '']
       }),
     ),
   )
+  const [sug, setSug] = useState<BudgetSuggestion | null>(null)
+  const [facts, setFacts] = useState<BudgetSuggestion | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // Ask the AI (or the built-in split) for limits; fills the form, saves nothing.
+  const suggest = useCallback(async () => {
+    setBusy(true)
+    try {
+      const r = await suggestBudgets(locale)
+      setSug(r)
+      setVals(Object.fromEntries(data.categories.map((c) => [c.id, minorToDecimal(r.items.find((x) => x.category_id === c.id)?.limit_minor ?? suggestedLimit(c.slug), locale)])))
+    } catch {
+      setVals((v) => Object.fromEntries(data.categories.map((c) => [c.id, v[c.id] || minorToDecimal(suggestedLimit(c.slug), locale)])))
+      showToast({ message: g.suggestError, tone: 'over' })
+    } finally {
+      setBusy(false)
+    }
+  }, [data.categories, locale, g.suggestError])
+
+  // First visit: suggest right away. Saved budgets are shown as they are; "Suggest again" resets them.
+  useEffect(() => {
+    if (!hasSaved) void suggest()
+    else
+      budgetFacts()
+        .then(setFacts)
+        .catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const total = Object.values(vals).reduce((a, v) => a + Math.max(0, parseAmount(v) ?? 0), 0)
   useEffect(() => {
     register(async () => {
@@ -461,24 +566,81 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
     })
     return () => register(null)
   }, [vals, data, register, fail])
+
+  const money = (m: number) => formatMoney(m, 'GEL', locale)
+  const income = (sug ?? facts)?.income_minor ?? null
+  const bills = (sug ?? facts)?.bills_minor ?? 0
+  const left = income != null && income > 0 ? income - bills - total : null
   return (
     <>
       <StepHead title={g.title} body={g.body} />
-      <div className="guide__budgets">
-        {data.categories.map((c) => (
-          <label key={c.id} className="guide__budget">
-            <span className="guide__budget-name">
-              <span className="guide__budget-dot" style={{ background: `var(--cat-${c.slug})` }} aria-hidden="true" />
-              {locale === 'ka' ? c.name_ka : c.name_en}
-            </span>
-            <AmountInput size="md" value={vals[c.id] ?? ''} onChange={(v) => setVals((s) => ({ ...s, [c.id]: v }))} currency="GEL" />
-          </label>
-        ))}
+      <div className="guide__sug">
+        {busy ? (
+          <span className="guide__sug-t">
+            <Icon name="sparkle" size={14} color="var(--accent)" /> {g.thinking}
+          </span>
+        ) : sug ? (
+          <span className="guide__sug-t">
+            <Icon name={sug.source === 'ai' ? 'sparkle' : 'info'} size={14} color={sug.source === 'ai' ? 'var(--accent)' : undefined} />
+            {sug.source === 'ai' ? sug.note || g.fromAI : g.fromRules(g.reasons[sug.reason as keyof typeof g.reasons] ?? g.reasons.ai_error)}
+          </span>
+        ) : (
+          <span className="guide__sug-t dim">{g.savedNote}</span>
+        )}
+        <Button size="sm" icon="sparkle" onClick={() => void suggest()} loading={busy}>
+          {sug || hasSaved ? g.again : g.suggest}
+        </Button>
       </div>
-      <p className="guide__total">
-        <span>{g.total}</span>
-        <span className="num">{minorToDecimal(total, locale)} ₾</span>
-      </p>
+      {busy && !sug ? (
+        <Skeleton height={160} radius={12} />
+      ) : (
+        <div className="guide__budgets">
+          {data.categories.map((c) => (
+            <label key={c.id} className="guide__budget">
+              <span className="guide__budget-name">
+                <span className="guide__budget-dot" style={{ background: `var(--cat-${c.slug})` }} aria-hidden="true" />
+                {locale === 'ka' ? c.name_ka : c.name_en}
+              </span>
+              <AmountInput size="md" aria-label={locale === 'ka' ? c.name_ka : c.name_en} value={vals[c.id] ?? ''} onChange={(v) => setVals((s) => ({ ...s, [c.id]: v }))} currency="GEL" />
+            </label>
+          ))}
+        </div>
+      )}
+      <dl className="guide__sum">
+        {income != null && income > 0 && (
+          <>
+            <div>
+              <dt>{g.income}</dt>
+              <dd className="num">{money(income)}</dd>
+            </div>
+            <div>
+              <dt>− {g.bills}</dt>
+              <dd className="num">{money(bills)}</dd>
+            </div>
+          </>
+        )}
+        <div>
+          <dt>{income != null && income > 0 ? '− ' : ''}{g.total}</dt>
+          <dd className="num">{money(total)}</dd>
+        </div>
+        {left != null && (
+          <div className={`guide__left${left < 0 ? ' is-over' : ''}`}>
+            <dt>{left < 0 ? g.over : g.left}</dt>
+            <dd className="num">{money(Math.abs(left))}</dd>
+          </div>
+        )}
+      </dl>
+      {income === 0 && <p className="guide__hint">{g.noIncome}</p>}
+    </>
+  )
+}
+
+function SmsStep() {
+  const { t } = useI18n()
+  return (
+    <>
+      <StepHead title={t.sms.title} body={t.onboarding.smsBody} />
+      <SmsImportPanel />
     </>
   )
 }

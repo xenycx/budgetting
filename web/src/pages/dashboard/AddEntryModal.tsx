@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
-import { createTransaction, type Currency, type Scope, type Transaction, type TxKind } from '../../api/ledger'
-import { AmountInput, Button, CURRENCIES, Field, Icon, Input, Modal, Segmented, categoryColor, currencySymbol } from '../../design'
+import { createTransaction, deleteTransaction, updateTransaction, type Currency, type Scope, type Transaction, type TransactionInput, type TxKind } from '../../api/ledger'
+import { AmountInput, Button, CURRENCIES, Field, Icon, Input, Modal, Segmented, categoryColor, currencySymbol, minorToDecimal } from '../../design'
 import { useI18n } from '../../i18n'
 import { buildEntry, mapApiErrors, type EntryErrors, type EntryForm } from './model'
 
@@ -22,10 +22,17 @@ export interface AddEntryModalProps {
   defaultCurrency: Currency
   defaultScope: Scope
   today: string
+  /** Edit this entry instead of adding one (the form starts from its values; Delete is offered). */
+  editing?: Transaction | null
+  /** Called after the edited entry was deleted (show an undo toast). */
+  onDeleted?: (tx: Transaction) => void
 }
 
+/** The entry's calendar date (occurred_at carries the Tbilisi offset). */
+const dateOf = (iso: string) => iso.slice(0, 10)
+
 /** 2-click entry: open → type the amount (category preselected) → Save / Enter. */
-export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurrency, defaultScope, today }: AddEntryModalProps) {
+export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurrency, defaultScope, today, editing, onDeleted }: AddEntryModalProps) {
   const { t, locale } = useI18n()
   const m = t.dashboard.modal
   const amountRef = useRef<HTMLInputElement>(null)
@@ -43,11 +50,23 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
   const [errors, setErrors] = useState<EntryErrors>({})
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
-  // Fresh form every time the modal opens (keeps the last category for speed).
+  // Fresh form every time the modal opens (keeps the last category for speed); an edit starts from the entry.
   useEffect(() => {
     if (!open) return
-    setForm((f) => ({ ...blank(), category: f.category && categories.some((c) => c.slug === f.category) ? f.category : blank().category }))
+    if (editing)
+      setForm({
+        kind: editing.kind,
+        amount: minorToDecimal(editing.amount_minor, locale),
+        currency: editing.currency,
+        category: editing.category?.slug ?? '',
+        merchant: editing.merchant,
+        note: editing.note,
+        date: dateOf(editing.occurred_at),
+        scope: editing.scope,
+      })
+    else setForm((f) => ({ ...blank(), category: f.category && categories.some((c) => c.slug === f.category) ? f.category : blank().category }))
     setErrors({})
     setTouched(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,7 +91,14 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
     }
     setSaving(true)
     try {
-      const tx = await createTransaction(body)
+      let tx: Transaction
+      if (editing) {
+        // Send every field so a cleared merchant/note is cleared; keep the time unless the date changed.
+        const patch: Partial<TransactionInput> = { ...body, merchant: form.merchant.trim(), note: form.note.trim() }
+        delete patch.kind
+        if (form.date === dateOf(editing.occurred_at)) delete patch.occurred_at
+        tx = await updateTransaction(editing.id, patch)
+      } else tx = await createTransaction(body)
       onSaved(tx)
       onClose()
     } catch (err) {
@@ -84,9 +110,24 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
 
   const name = (c: EntryCategory) => (locale === 'ka' ? c.name_ka : c.name_en)
 
+  const remove = async () => {
+    if (!editing) return
+    setDeleting(true)
+    try {
+      await deleteTransaction(editing.id)
+      onDeleted?.(editing)
+      onClose()
+    } catch (err) {
+      setErrors({ form: err instanceof ApiError && err.message ? err.message : t.common.error })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
-    <Modal open={open} onClose={onClose} title={m.title} initialFocus={amountRef} className="dash-entry">
+    <Modal open={open} onClose={onClose} title={editing ? m.editTitle : m.title} initialFocus={amountRef} className="dash-entry">
       <form className="dash-form" onSubmit={submit} noValidate>
+        {!editing && (
         <Segmented<TxKind>
           label={m.type}
           variant="subtle"
@@ -99,6 +140,7 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
             { value: 'income', label: m.income },
           ]}
         />
+        )}
 
         <div className="ui-field">
           <div className="ui-field__label" style={{ alignItems: 'center' }}>
@@ -201,6 +243,11 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
         )}
 
         <div className="ui-modal__foot">
+          {editing && (
+            <Button size="lg" variant="danger" icon="trash" onClick={() => void remove()} loading={deleting} className="dash-form__del">
+              {m.delete}
+            </Button>
+          )}
           <Button size="lg" onClick={onClose}>
             {t.common.cancel}
           </Button>

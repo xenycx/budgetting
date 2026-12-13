@@ -38,6 +38,7 @@ func (s *Service) Module() *Module { return &Module{s: s} }
 func (m *Module) Register(r *httpapi.Routes) {
 	g := r.Member
 	g.POST("/agent/messages", m.messages)
+	r.Admin.POST("/budgets/suggest", m.suggestBudgets)
 	g.GET("/agent/actions", m.list)
 	g.GET("/agent/actions/:id", m.get)
 	g.POST("/agent/actions/:id/confirm", m.actionOp(m.s.ConfirmAction))

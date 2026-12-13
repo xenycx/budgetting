@@ -117,3 +117,11 @@ export const getAISettings = () => get<AISettings>('/api/settings/ai')
 /** Omit `api_key` to keep the configured key; omit `provider` when the environment sets it. */
 export const putAISettings = (body: { provider?: AIProvider; api_key?: string; model?: string }) => put<AISettings>('/api/settings/ai', body)
 export const verifyAISettings = (body: { provider: AIProvider; api_key?: string }) => post<VerifyAIResult>('/api/settings/ai/verify', body)
+
+export interface AIModelInfo {
+  id: string
+  display_name: string
+  created_at?: string
+}
+/** Models the typed key (or the stored key when omitted) may use, newest first. */
+export const listAIModels = (body: { api_key?: string } = {}) => post<{ items: AIModelInfo[] }>('/api/settings/ai/models', body).then((r) => r.items)

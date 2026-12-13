@@ -330,3 +330,47 @@ func TestFakeTextAndTicket(t *testing.T) {
 		t.Fatalf("canned ticket: %+v", r.ToolCalls)
 	}
 }
+
+func TestAnthropicErrorDetails(t *testing.T) {
+	cases := []struct {
+		status int
+		body   string
+		code   string
+	}{
+		{400, `{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}`, "ai_no_credit"},
+		{404, `{"type":"error","error":{"type":"not_found_error","message":"model: claude-nope"}}`, "ai_model_unknown"},
+		{400, `{"type":"error","error":{"type":"invalid_request_error","message":"something else"}}`, "ai_bad_request"},
+	}
+	for _, tc := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(tc.status)
+			_, _ = io.WriteString(w, tc.body)
+		}))
+		a, _ := NewAnthropic(AnthropicOptions{APIKey: "k", BaseURL: srv.URL, MaxRetries: -1})
+		_, err := a.Stream(context.Background(), Request{Messages: []Message{Text(RoleUser, "hi")}}, nil)
+		srv.Close()
+		var pe *Error
+		if !errors.As(err, &pe) || pe.Code != tc.code {
+			t.Fatalf("%d %s: got %v", tc.status, tc.body, err)
+		}
+		if pe.Detail == "" || !strings.Contains(pe.Detail, "_error: ") {
+			t.Fatalf("detail not kept: %q", pe.Detail)
+		}
+	}
+}
+
+func TestStrictToolsGatedByModel(t *testing.T) {
+	for model, strict := range map[string]bool{"claude-opus-5-5": true, "claude-haiku-4-5": true, "claude-3-5-haiku-20241022": false, "claude-sonnet-4-20250514": false} {
+		c := &capture{}
+		srv := server(t, c, http.StatusOK, cannedEndTurn)
+		a, _ := NewAnthropic(AnthropicOptions{APIKey: "k", Model: model, BaseURL: srv.URL, MaxRetries: -1})
+		if _, err := a.Stream(context.Background(), Request{Messages: []Message{Text(RoleUser, "hi")}, Tools: testTools()}, nil); err != nil {
+			t.Fatal(err)
+		}
+		tool := c.bodies[0]["tools"].([]any)[0].(map[string]any)
+		if _, has := tool["strict"]; has != strict {
+			t.Fatalf("%s: strict present=%v, want %v", model, has, strict)
+		}
+	}
+}

@@ -223,7 +223,7 @@ func (s *Service) Run(ctx context.Context, pm *PreparedMessage, emit func(Event)
 			}
 			var pe *provider.Error
 			if errors.As(err, &pe) {
-				s.log.Warn("agent: provider error", "provider", pm.provider.Name(), "code", pe.Code, "status", pe.Status)
+				s.log.Warn("agent: provider error", "provider", pm.provider.Name(), "code", pe.Code, "status", pe.Status, "detail", pe.Detail)
 				emit(Event{"error", ErrorEvent{Code: pe.Code, Message: pe.Message}})
 			} else {
 				s.log.Error("agent: provider failure", "provider", pm.provider.Name(), "err", err)

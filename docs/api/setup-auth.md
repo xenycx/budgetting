@@ -35,12 +35,14 @@ Cookies set at sign-in: `session` (`__Host-session` in production; HttpOnly) and
 4. Google sends the browser back to `/auth/google/callback`, which ends in one of:
    - **signed in** → redirect to `next` or `/` (dashboard). ADMIN while household setup is unfinished → `/setup?step=3`.
    - **not invited** → `/login?error=not_invited` — "This Google account isn't on the household list".
+   - **request sent** → `/login?error=join_requested` when the household allows join requests (see *Join requests*): the person is recorded for an admin to approve.
    - other errors → `/login?error=<code>` (table below).
 5. On `/login?error=…` render the matching message; "Try another account" = navigate to `/auth/google/login` again (`prompt=consent` lets the user pick another account).
 
 | `error` | When | Suggested copy |
 |---|---|---|
 | `not_invited` | Google account is not ADMIN and its email is not on the whitelist (or a removed member) | Not on the household list — ask the admin to add this email |
+| `join_requested` | Not invited, but the household allows join requests: a request was recorded | Request sent — an admin has to approve it |
 | `not_configured` | No Google OAuth credentials in env or saved by the wizard (and not fake mode) | Sign-in isn't configured yet — finish `/setup` step 1 |
 | `state_mismatch` | Missing/expired (10 min)/tampered state cookie, or state differs | Sign-in expired, please try again |
 | `denied` | User pressed Cancel on Google's consent screen | You cancelled sign-in |
@@ -306,6 +308,17 @@ Errors:
 
 Errors: 403 when removing yourself; 409 `conflict` (`the household needs at least one admin`) if no other ADMIN would remain; 404 when the email is neither invited nor an active member; 422 invalid email. Audited (`member.remove`, with `user_deleted: true|false`, and `role: "ADMIN"` when an admin was removed).
 
+### Join requests — admin
+
+Sign-in is invite-only. With `allow_join_requests` on (default **off**), an uninvited Google
+sign-in is recorded as a request instead of just being refused; nobody gets in until an admin
+approves.
+
+- `GET /api/join-requests` → `{"allow_join_requests": false, "items": [{"email", "name", "avatar_url", "requested_at"}]}`
+- `PUT /api/join-requests/settings` `{"allow_join_requests": bool}` → same body. Turning it off deletes pending requests.
+- `POST /api/join-requests/:email/approve` → whitelists the email as MEMBER (same as `POST /api/members`), removes the request; audited `member.approve_request`. 404 unknown request.
+- `DELETE /api/join-requests/:email` → 204, declines (deletes) the request.
+
 ---
 
 ## AI settings — admin
@@ -334,6 +347,13 @@ Same request and response as `POST /api/setup/verify/ai` (empty `api_key` checks
 ```json
 {"ok": true, "provider": "anthropic", "fields": {"api_key": {"ok": true, "message": "valid"}}}
 ```
+
+### POST /api/settings/ai/models — admin
+
+`{"api_key"?: "sk-ant-…"}` → `{"items": [{"id": "claude-opus-5-5", "display_name": "Claude Opus 5.5", "created_at": "…"}]}`
+from Anthropic `GET /v1/models`, newest first. Without `api_key` the configured key is used;
+no key or provider `fake` → `{"items": []}`. Anthropic 401/403 → 422 `fields.api_key`; other
+failures → 502 `upstream`. The Settings model field is a list built from this.
 
 ### PUT /api/settings/ai — admin
 

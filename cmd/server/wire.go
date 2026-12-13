@@ -21,6 +21,7 @@ import (
 	"budgetting/internal/reports"
 	"budgetting/internal/settings"
 	"budgetting/internal/setup"
+	"budgetting/internal/smsimport"
 )
 
 // App is everything main needs from the domain packages.
@@ -97,6 +98,7 @@ func wire(ctx context.Context, d httpapi.Deps) (*App, error) {
 	dashSvc := dashboard.NewService(ledgerSvc, d.Pool)
 	app.Modules = append(app.Modules, ledgerSvc.Module(), dashSvc.Module())
 	app.Jobs = append(app.Jobs, ledgerSvc.Jobs()...)
+	app.Modules = append(app.Modules, smsimport.NewService(d.Pool, ledgerSvc, clock, d.Cfg.Location, d.Log))
 
 	// Phase 3 — Google Calendar (A7). Fake backend when GOOGLE_FAKE=1.
 	calSvc := calendar.NewService(d, googleSvc, clock)

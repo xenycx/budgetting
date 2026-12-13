@@ -25,6 +25,7 @@ const (
 	SourceManual     = "manual"
 	SourceAgent      = "agent"
 	SourceIncomeRule = "income_rule"
+	SourceSMS        = "sms"
 )
 
 // Validation limits.
@@ -314,7 +315,7 @@ func (s *Service) CreateTransaction(ctx context.Context, a Actor, in Transaction
 	}
 	fields := map[string]string{}
 	switch source {
-	case SourceManual, SourceAgent, SourceIncomeRule:
+	case SourceManual, SourceAgent, SourceIncomeRule, SourceSMS:
 	default:
 		fields["source"] = "invalid source"
 	}

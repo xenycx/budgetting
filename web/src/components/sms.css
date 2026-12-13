@@ -1,0 +1,42 @@
+/* SMS auto-import panel */
+.sms { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sms__lead { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.sms__block { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--fill-subtle); min-width: 0; }
+.sms__h { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.sms__h--sub { display: block; }
+.sms__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sms__label { font-size: 12px; color: var(--muted); }
+.sms__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sms__creds { display: flex; flex-direction: column; gap: 8px; }
+.sms__copy { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.sms__code {
+  min-width: 0; overflow-x: auto; white-space: nowrap; padding: 7px 10px; border-radius: 8px; font-size: 12px;
+  background: var(--fill-inset); color: var(--text); scrollbar-width: thin;
+}
+.sms__code--key { color: var(--accent); }
+.sms__warn { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--warn); }
+.sms__note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sms__steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.sms__steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sms__live { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.sms__live.is-ok { color: var(--good); }
+.sms__pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: sms-pulse 1.4s ease-in-out infinite; }
+@keyframes sms-pulse { 50% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .sms__pulse { animation: none; } }
+.sms__msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sms__msg { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
+.sms__msg-at { color: var(--muted); flex: none; }
+.sms__msg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.sms__chip { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: var(--fill-hover); color: var(--muted); }
+.sms__msg--imported .sms__chip, .sms__msg--test .sms__chip { color: var(--good); }
+.sms__msg--failed .sms__chip { color: var(--over); }
+.sms__try { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.sms__ta { width: 100%; height: auto; min-height: 72px; padding: 8px 10px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.45; }
+.sms__pv { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: var(--fill-inset); color: var(--muted); }
+.sms__pv.is-ok { color: var(--text); }
+.sms__pv-l { color: var(--good); font-weight: 600; }
+
+@media (max-width: 560px) {
+  .sms__copy { grid-template-columns: minmax(0, 1fr) auto; }
+  .sms__copy .sms__label { grid-column: 1 / -1; }
+}

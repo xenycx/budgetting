@@ -8,7 +8,7 @@ import { openGuide } from '../onboarding/events'
 import { OnboardingGuide } from '../onboarding/Guide'
 import { useGuideProgress } from '../onboarding/store'
 import { notifyLedgerChanged } from '../api/agent'
-import { deleteTransaction, listCategories, type Scope, type Transaction } from '../api/ledger'
+import { deleteTransaction, listCategories, restoreTransaction, type Scope, type Transaction } from '../api/ledger'
 import { AgentDrawer, useAgentHotkey } from '../agent'
 import { useSession } from '../app/session'
 import type { Currency } from '../design/money'
@@ -40,13 +40,15 @@ interface ShellValue {
   agentOpen: boolean
   /** Opens the quick "Add expense" form from anywhere. */
   openAdd: (opts?: QuickAddOptions) => void
+  /** Opens the same form to change or delete an existing entry. */
+  openEdit: (tx: Transaction, opts?: QuickAddOptions) => void
 }
 
 const ShellCtx = createContext<ShellValue | null>(null)
 
 /** Shell controls for components rendered inside <AppShell> (no-op outside). */
 export function useShell(): ShellValue {
-  return useContext(ShellCtx) ?? { openAgent: () => {}, closeAgent: () => {}, agentOpen: false, openAdd: () => {} }
+  return useContext(ShellCtx) ?? { openAgent: () => {}, closeAgent: () => {}, agentOpen: false, openAdd: () => {}, openEdit: () => {} }
 }
 
 export interface AppShellProps {
@@ -64,7 +66,7 @@ export function AppShell({ toolbar, children, mainClassName }: AppShellProps) {
   const quick = useQuickAdd()
   useAgentHotkey(openAgent)
   useCalendarResult()
-  const ctx = useMemo(() => ({ openAgent, closeAgent, agentOpen, openAdd: quick.open }), [openAgent, closeAgent, agentOpen, quick.open])
+  const ctx = useMemo(() => ({ openAgent, closeAgent, agentOpen, openAdd: quick.open, openEdit: quick.edit }), [openAgent, closeAgent, agentOpen, quick.open, quick.edit])
 
   return (
     <ThemeProvider>
@@ -168,16 +170,43 @@ function useQuickAdd() {
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState<QuickAddOptions>({})
   const [cats, setCats] = useState<EntryCategory[]>([])
+  const [editing, setEditing] = useState<Transaction | null>(null)
   const openAdd = useCallback((o: QuickAddOptions = {}) => {
     setOpts(o)
+    setEditing(null)
     setOpen(true)
     if (!o.categories?.length)
       listCategories()
         .then(setCats)
         .catch(() => setCats([]))
   }, [])
+  const openEdit = useCallback(
+    (tx: Transaction, o: QuickAddOptions = {}) => {
+      openAdd(o)
+      setEditing(tx)
+    },
+    [openAdd],
+  )
+  const onDeleted = useCallback(
+    (tx: Transaction) => {
+      notifyLedgerChanged('quick-edit-delete')
+      showToast({
+        message: t.dashboard.toast.removed,
+        undo: async () => {
+          await restoreTransaction(tx.id)
+          notifyLedgerChanged('quick-edit-restore', tx)
+        },
+      })
+    },
+    [t.dashboard.toast.removed],
+  )
   const onSaved = useCallback(
     (tx: Transaction) => {
+      if (editing) {
+        notifyLedgerChanged('quick-edit', tx)
+        showToast({ message: t.dashboard.toast.saved })
+        return
+      }
       notifyLedgerChanged('quick-add', tx)
       const signed = tx.kind === 'expense' ? -tx.amount_minor : tx.amount_minor
       showToast({
@@ -192,7 +221,7 @@ function useQuickAdd() {
         },
       })
     },
-    [t.dashboard.toast.added, locale],
+    [t.dashboard.toast.added, t.dashboard.toast.saved, locale, editing],
   )
   const categories = opts.categories?.length ? opts.categories : cats
   const modal = (
@@ -204,9 +233,11 @@ function useQuickAdd() {
       defaultCurrency={prefs.display_currency}
       defaultScope={opts.scope ?? 'household'}
       today={tbilisiToday()}
+      editing={editing}
+      onDeleted={onDeleted}
     />
   )
-  return { open: openAdd, modal }
+  return { open: openAdd, edit: openEdit, modal }
 }
 
 /** Switches the UI language now and saves it to the user's preferences. */

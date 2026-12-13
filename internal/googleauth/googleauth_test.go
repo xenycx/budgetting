@@ -751,3 +751,34 @@ func TestSafeNext(t *testing.T) {
 		}
 	}
 }
+
+func TestJoinRequestRecordedOnlyWhenAllowed(t *testing.T) {
+	h := newHarness(t, false, googleEnv)
+	ctx := context.Background()
+	h.signIn("c1", ident("admin@example.com"), "")
+	if _, err := h.pool.Exec(ctx, "INSERT INTO household_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING"); err != nil {
+		t.Fatal(err)
+	}
+	rec, _ := h.signIn("c2", ident("stranger@example.com"), "")
+	wantRedirect(t, rec, "/login?error=not_invited")
+	var n int
+	_ = h.pool.QueryRow(ctx, "SELECT count(*) FROM join_requests").Scan(&n)
+	if n != 0 {
+		t.Fatalf("request stored while requests are off: %d", n)
+	}
+	if _, err := h.pool.Exec(ctx, "UPDATE household_settings SET allow_join_requests = true"); err != nil {
+		t.Fatal(err)
+	}
+	rec, cookies := h.signIn("c3", ident("stranger@example.com"), "")
+	wantRedirect(t, rec, "/login?error=join_requested")
+	if code, _ := h.me(cookies); code != http.StatusUnauthorized {
+		t.Fatalf("a request must not sign anyone in: %d", code)
+	}
+	if h.countUsers() != 1 {
+		t.Fatal("a request must not create a user")
+	}
+	_ = h.pool.QueryRow(ctx, "SELECT count(*) FROM join_requests WHERE email = 'stranger@example.com'").Scan(&n)
+	if n != 1 {
+		t.Fatalf("request not stored: %d", n)
+	}
+}

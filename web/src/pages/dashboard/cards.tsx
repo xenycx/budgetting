@@ -158,7 +158,7 @@ export function BudgetCard({ data, index }: { data: Dashboard; index: number }) 
 }
 
 // ── Recent transactions ──────────────────────────────────────────────────
-export function RecentCard({ data, newId, onAdd, index }: { data: Dashboard; newId: string | null; onAdd: () => void; index: number }) {
+export function RecentCard({ data, newId, onAdd, onOpen, index }: { data: Dashboard; newId: string | null; onAdd: () => void; onOpen?: (tx: Dashboard['recent'][number]) => void; index: number }) {
   const { t, locale } = useI18n()
   const d = t.dashboard
   const rows = data.recent.map((tx) => mapRecent(tx, { currency: data.currency, locale, today: data.today, t }))
@@ -182,21 +182,34 @@ export function RecentCard({ data, newId, onAdd, index }: { data: Dashboard; new
         />
       ) : (
         <ul className="dash-list">
-          {rows.map((r) => (
-            <li key={r.id} className={`dash-row${r.id === newId ? ' row-in' : ''}`}>
-              <CategoryBadge colorSlot={r.categorySlot} icon={r.categoryIcon} income={r.income && r.categorySlot == null} />
-              <div className="dash-row__text">
-                <div className="dash-row__title">{r.title}</div>
-                <div className="dash-row__sub">{r.sub}</div>
-              </div>
-              <div className="dash-row__amt">
-                <div className="num" style={{ color: r.income ? INK.good : INK.text }}>
-                  {r.amount}
+          {rows.map((r, k) => {
+            const body = (
+              <>
+                <CategoryBadge colorSlot={r.categorySlot} icon={r.categoryIcon} income={r.income && r.categorySlot == null} />
+                <div className="dash-row__text">
+                  <div className="dash-row__title">{r.title}</div>
+                  <div className="dash-row__sub">{r.sub}</div>
                 </div>
-                {r.original && <div className="num dash-row__orig">{r.original}</div>}
-              </div>
-            </li>
-          ))}
+                <div className="dash-row__amt">
+                  <div className="num" style={{ color: r.income ? INK.good : INK.text }}>
+                    {r.amount}
+                  </div>
+                  {r.original && <div className="num dash-row__orig">{r.original}</div>}
+                </div>
+              </>
+            )
+            return (
+              <li key={r.id} className={`dash-row${r.id === newId ? ' row-in' : ''}${onOpen ? ' dash-row--btn' : ''}`}>
+                {onOpen ? (
+                  <button type="button" className="dash-row__btn" onClick={() => onOpen(data.recent[k])} aria-label={d.editRow(r.title)}>
+                    {body}
+                  </button>
+                ) : (
+                  body
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </Glass>

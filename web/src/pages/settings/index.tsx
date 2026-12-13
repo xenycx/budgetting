@@ -1,17 +1,18 @@
 // /settings — one simple page: appearance, language and currency, household (admin), Google
 // Calendar, AI agent key (admin), family and the getting-started guide.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { getCalendarStatus, type CalendarStatus } from '../../api/calendar'
 import { ApiError } from '../../api/client'
 import { listMembers } from '../../api/members'
-import { getAISettings, putAISettings, verifyAISettings, type AISettings } from '../../api/setup'
+import { getAISettings, listAIModels, putAISettings, verifyAISettings, type AIModelInfo, type AISettings } from '../../api/setup'
 import { useSession } from '../../app/session'
 import { AppShell, useCurrencyChange, useLocaleChange } from '../../components'
-import { Button, CURRENCIES, currencySymbol, dayMonth, Field, Glass, Icon, Input, Segmented, showToast, Skeleton, ThemePicker, usePreferences, type Currency } from '../../design'
+import { Button, CURRENCIES, currencySymbol, dayMonth, Field, Glass, Icon, Input, Segmented, Select, showToast, Skeleton, ThemePicker, usePreferences, type Currency } from '../../design'
 import { useI18n, type Locale } from '../../i18n'
 import { openGuide } from '../../onboarding/events'
 import { HouseholdForm } from '../setup/HouseholdForm'
+import { SmsImportPanel } from '../../components/SmsImport'
 import '../setup/setup.css'
 import './settings.css'
 
@@ -36,12 +37,19 @@ export default function SettingsPage() {
         <CalendarSection />
         {isAdmin && <AISection />}
         <FamilySection />
-        <Section id="set-guide" index={6} title={s.guide.title} sub={s.guide.sub}>
-          <div>
+        <Section id="set-sms" index={6} title={t.sms.title} className="set-card--wide">
+          <SmsImportPanel />
+        </Section>
+        <Section id="set-guide" index={7} title={s.guide.title} sub={s.guide.sub}>
+          <div className="set-row-btns">
             <Button icon="flag" onClick={() => openGuide()}>
               {s.guide.open}
             </Button>
+            <Button icon="repeat" onClick={() => openGuide({ restart: true })}>
+              {s.guide.restart}
+            </Button>
           </div>
+          <p className="set-card__sub">{s.guide.restartHint}</p>
         </Section>
       </div>
     </AppShell>
@@ -158,6 +166,9 @@ function CalendarSection() {
   )
 }
 
+/** The server's default model (provider.DefaultAnthropicModel). */
+const DEFAULT_MODEL = 'claude-opus-5-5'
+
 function AISection() {
   const { t } = useI18n()
   const s = t.settings.ai
@@ -168,17 +179,36 @@ function AISection() {
   const [busy, setBusy] = useState<'check' | 'save' | null>(null)
   const [check, setCheck] = useState<boolean | null>(null)
 
+  const [models, setModels] = useState<AIModelInfo[] | null>(null)
+  const [modelsState, setModelsState] = useState<'idle' | 'loading' | 'error'>('idle')
+
+  const loadModels = useCallback(async (apiKey?: string) => {
+    setModelsState('loading')
+    try {
+      setModels(await listAIModels(apiKey ? { api_key: apiKey } : {}))
+      setModelsState('idle')
+    } catch {
+      setModelsState('error')
+    }
+  }, [])
+
   useEffect(() => {
     getAISettings()
       .then((a) => {
         setAi(a)
         setModel(a.model)
+        if (a.configured && a.provider !== 'fake') void loadModels()
       })
       .catch(() => undefined)
-  }, [])
+  }, [loadModels])
 
   const fromEnv = ai?.api_key_source === 'env'
   const hasKey = !!ai && ai.configured && ai.provider !== 'fake'
+  const modelOptions = [
+    { value: '', label: s.modelDefault(DEFAULT_MODEL) },
+    ...(model && !models?.some((m) => m.id === model) ? [{ value: model, label: model }] : []),
+    ...(models ?? []).map((m) => ({ value: m.id, label: m.display_name && m.display_name !== m.id ? `${m.display_name} · ${m.id}` : m.id })),
+  ]
   const status = !ai ? null : ai.provider === 'fake' ? s.demo : ai.configured ? s.ready : s.notSet
 
   const explain = (e: unknown) => {
@@ -193,6 +223,7 @@ function AISection() {
     try {
       const r = await verifyAISettings({ provider: 'anthropic', ...(key.trim() ? { api_key: key.trim() } : {}) })
       setCheck(r.ok)
+      if (r.ok) void loadModels(key.trim() || undefined)
     } catch (e) {
       setCheck(false)
       setErr(explain(e))
@@ -250,8 +281,19 @@ function AISection() {
               />
             </Field>
           )}
-          <Field label={s.model} hint={s.modelHint}>
-            <Input mono value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5-5" spellCheck={false} autoComplete="off" />
+          <Field
+            label={s.model}
+            hint={!hasKey && !key.trim() ? s.modelNoKey : modelsState === 'loading' ? s.modelLoading : s.modelHint}
+            error={modelsState === 'error' ? s.modelListError : undefined}
+            aside={
+              (hasKey || key.trim()) && modelsState !== 'loading' ? (
+                <button type="button" className="set-link" onClick={() => void loadModels(key.trim() || undefined)}>
+                  {s.modelReload}
+                </button>
+              ) : undefined
+            }
+          >
+            <Select value={model} onChange={(e) => setModel(e.target.value)} options={modelOptions} disabled={!hasKey && !key.trim()} className="num" />
           </Field>
           {fromEnv && err && (
             <span className="ui-field__error" role="alert">

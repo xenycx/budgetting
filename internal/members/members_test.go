@@ -507,3 +507,47 @@ func TestLockAdminsRefusesDemotedCaller(t *testing.T) {
 		t.Fatalf("non-admin caller: %v", err)
 	}
 }
+
+func TestJoinRequests(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	admin := h.user("admin@example.com", "ADMIN", false)
+	member := h.user("member@example.com", "MEMBER", true)
+	if _, err := h.pool.Exec(ctx, "INSERT INTO household_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING"); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, h.do(http.MethodGet, "/api/join-requests", "", member), http.StatusForbidden, "")
+	wantCode(t, h.do(http.MethodPut, "/api/join-requests/settings", `{"allow_join_requests":true}`, member), http.StatusForbidden, "")
+	wantCode(t, h.do(http.MethodPut, "/api/join-requests/settings", `{}`, admin), http.StatusUnprocessableEntity, httpapi.CodeValidation)
+	wantCode(t, h.do(http.MethodPut, "/api/join-requests/settings", `{"allow_join_requests":true}`, admin), http.StatusOK, "")
+
+	for _, e := range []string{"a@example.com", "b@example.com"} {
+		if _, err := h.pool.Exec(ctx, "INSERT INTO join_requests (email, name) VALUES ($1, 'X')", e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := h.do(http.MethodGet, "/api/join-requests", "", admin)
+	var got JoinRequests
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if !got.Allow || len(got.Items) != 2 {
+		t.Fatalf("list: %s", rec.Body.String())
+	}
+	wantCode(t, h.do(http.MethodPost, "/api/join-requests/a@example.com/approve", "", member), http.StatusForbidden, "")
+	wantCode(t, h.do(http.MethodPost, "/api/join-requests/a@example.com/approve", "", admin), http.StatusOK, "")
+	if ok, _ := h.q.IsWhitelisted(ctx, "a@example.com"); !ok {
+		t.Fatal("approved email not whitelisted")
+	}
+	wantCode(t, h.do(http.MethodPost, "/api/join-requests/a@example.com/approve", "", admin), http.StatusNotFound, "")
+	wantCode(t, h.do(http.MethodDelete, "/api/join-requests/b@example.com", "", admin), http.StatusNoContent, "")
+	if ok, _ := h.q.IsWhitelisted(ctx, "b@example.com"); ok {
+		t.Fatal("declined email whitelisted")
+	}
+	// Turning requests off drops pending ones.
+	_, _ = h.pool.Exec(ctx, "INSERT INTO join_requests (email) VALUES ('c@example.com')")
+	wantCode(t, h.do(http.MethodPut, "/api/join-requests/settings", `{"allow_join_requests":false}`, admin), http.StatusOK, "")
+	var n int
+	_ = h.pool.QueryRow(ctx, "SELECT count(*) FROM join_requests").Scan(&n)
+	if n != 0 {
+		t.Fatalf("pending requests kept after turning off: %d", n)
+	}
+}
