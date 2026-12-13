@@ -140,10 +140,10 @@ export default function BudgetsPage() {
                 {rep ? (
                   <>
                     <div className="bd-card-head">
-                      <span />
+                      <h2 className="ui-card__title">{b.pace(monthLabel(period, t.shell))}</h2>
                       <StatusPill status={rep.pace.status} label={b.paceStatus[rep.pace.status]} />
                     </div>
-                    <PaceChart data={paceFromReport(rep.pace)} currency={rep.pace.currency} title={b.pace(monthLabel(period, t.shell))} height={220} />
+                    <PaceChart data={paceFromReport(rep.pace)} currency={rep.pace.currency} title={b.pace(monthLabel(period, t.shell))} hideTitle height={220} />
                   </>
                 ) : (
                   <Skeleton height={260} radius={10} />

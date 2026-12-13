@@ -98,6 +98,7 @@ export const income = defineNs(
     loadFailed: 'მონაცემები ვერ ჩაიტვირთა',
     failed: 'მოქმედება ვერ შესრულდა',
     fxFailed: 'ეროვნული ბანკის კურსი მიუწვდომელია — სცადეთ მოგვიანებით',
+    dateInvalid: 'მიუთითეთ სწორი თარიღი (არა მომავალში)',
   },
   {
     title: 'Income',
@@ -195,5 +196,6 @@ export const income = defineNs(
     loadFailed: 'Couldn’t load the data',
     failed: 'That didn’t work',
     fxFailed: 'NBG exchange rate unavailable — try again later',
+    dateInvalid: 'Enter a valid date (not in the future)',
   },
 )

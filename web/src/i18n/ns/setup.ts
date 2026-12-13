@@ -3,7 +3,7 @@ import { defineNs } from '../define'
 // Namespace "setup" — /setup wizard and the admin Household page (owner: A10). Wizard copy follows Setup.dc.html.
 export const setup = defineNs(
   {
-    title: 'Budgetting-ის გამართვა',
+    title: 'ქისას გამართვა',
     lead: 'ადმინისტრატორი ჯერ არ არსებობს, ამიტომ ყველა გვერდი აქ მოგიყვანთ.',
     leadAdmin: 'დარჩა ბოლო ნაბიჯი: ოჯახის პარამეტრები.',
     progress: 'გამართვის პროგრესი',
@@ -105,7 +105,7 @@ export const setup = defineNs(
     loadFailed: 'მონაცემები ვერ ჩაიტვირთა',
   },
   {
-    title: 'Set up Budgetting',
+    title: 'Set up Qisa',
     lead: 'No admin exists yet, so every route leads here.',
     leadAdmin: 'One step left: household preferences.',
     progress: 'Setup progress',

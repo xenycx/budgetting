@@ -1,7 +1,7 @@
 // AI agent API (docs/api/agent.md): chat over SSE + staged actions. Owner: A10.
 // POST /api/agent/messages streams text/event-stream, so EventSource (GET only) can't be used:
 // the body is read with fetch + TextDecoder and parsed here.
-import { ApiError, get, post, type ApiErrorBody } from './client'
+import { ApiError, csrfToken, get, post, type ApiErrorBody } from './client'
 import { qs, type Currency } from './ledger'
 
 export type ActionStatus = 'staged' | 'confirming' | 'confirmed' | 'undone' | 'rejected' | 'expired' | 'failed'
@@ -165,12 +165,6 @@ export async function readSSE(body: ReadableStream<Uint8Array>, onEvent: (e: Age
     }
     if (done) break
   }
-}
-
-function csrfToken(): string {
-  // client.ts keeps its reader private; same cookie, same rule.
-  const m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/)
-  return m ? decodeURIComponent(m[1]) : ''
 }
 
 /**

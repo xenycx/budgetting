@@ -16,9 +16,11 @@ export default function SetupPage() {
   // Once step 3 is saved the session flips to household_configured; keep the wizard's "ready" screen.
   const [finished, setFinished] = useState(false)
 
+  // The Household page sets its own title; only the wizard / loading states use the setup title.
+  const wizard = !status || status.needs_setup || !status.household_configured || finished
   useEffect(() => {
-    document.title = `${t.setup.title}`
-  }, [t.setup.title])
+    if (wizard) document.title = t.setup.title
+  }, [wizard, t.setup.title])
 
   if (!status) {
     return (

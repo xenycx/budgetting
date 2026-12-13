@@ -12,6 +12,7 @@
 .bd-tile { gap: 10px; }
 .bd-tile__label { font-size: 12px; color: var(--muted); }
 .bd-tile__hint { font-size: 12px; color: var(--dim); }
+.bd-tile .bd-track { flex: none; margin-top: auto; }
 .bd-track { height: 4px; border-radius: 999px; background: var(--fill-track); overflow: hidden; flex: 1; }
 .bd-fill { height: 100%; border-radius: 999px; }
 
@@ -19,8 +20,7 @@
 .bd-env { flex: 3 1 600px; min-width: 0; padding: 20px 12px 10px; }
 .bd-side { flex: 2 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .bd-skel { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 10px; }
-.bd-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: -36px; position: relative; z-index: 1; pointer-events: none; }
-.bd-card-head > * { pointer-events: auto; }
+.bd-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .bd-env__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 12px 12px; }
 .bd-env__head .ui-card__title { margin-bottom: 4px; }
@@ -115,4 +115,6 @@
   .bd-row__bar { padding-left: 0; }
   .bd-row__avail { min-width: 0; margin-left: auto; }
   .bd-step__val { width: 90px; }
+  .bd-env__meta { align-items: flex-start; text-align: left; }
+  .bd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }

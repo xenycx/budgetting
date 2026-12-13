@@ -125,6 +125,11 @@ function EnvelopeRow({ e, locked, onChange }: { e: Envelope; locked: boolean; on
   const b = t.budgets
   const name = categoryName(e.category, locale)
   const [draft, setDraft] = useState<string | null>(null)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
   const tone = e.status === 'over' ? 'over' : e.status === 'warning' ? 'warn' : 'good'
   const barColor = e.status === 'over' ? 'var(--over)' : categoryColor(e.category.color_slot)
   const budget = e.limit_minor + e.carried_minor
@@ -204,7 +209,7 @@ function EnvelopeRow({ e, locked, onChange }: { e: Envelope; locked: boolean; on
       </div>
       <div className="bd-row__bar">
         <div className="bd-track">
-          <div className="bd-fill bar-anim" style={{ width: `${width}%`, background: barColor }} />
+          <div className="bd-fill bar-anim" style={{ width: `${mounted ? width : 0}%`, background: barColor }} />
         </div>
         <span className="num bd-row__pct">{budget > 0 || e.spent_minor > 0 ? `${e.pct}%` : '—'}</span>
       </div>

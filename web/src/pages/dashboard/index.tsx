@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
+import { LEDGER_CHANGED } from '../../api/agent'
 import { deleteTransaction, type ScopeFilter, type Transaction } from '../../api/ledger'
 import { AppShell } from '../../components'
 import { Button, EmptyState, Glass, Icon, IconButton, Tabs, formatMoney, monthLabel, usePreferences, useToast } from '../../design'
@@ -51,6 +52,13 @@ export default function DashboardPage() {
   useEffect(() => {
     reloadRef.current = dash.reload
   }, [dash.reload])
+
+  // The agent drawer and income page announce ledger changes; refresh the numbers.
+  useEffect(() => {
+    const on = () => void reloadRef.current()
+    window.addEventListener(LEDGER_CHANGED, on)
+    return () => window.removeEventListener(LEDGER_CHANGED, on)
+  }, [])
 
   const onSaved = useCallback(
     (tx: Transaction) => {

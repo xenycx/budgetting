@@ -1,0 +1,11 @@
+/* Brand logo (Logo.tsx). Tile = translucent glass; ink = currentColor; tail = theme accent. */
+.q-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); line-height: 1; flex: none; }
+.q-logo__mark { display: block; flex: none; }
+.q-logo__tile { fill: rgba(255, 255, 255, .06); stroke: var(--border-strong); stroke-width: 1; }
+.q-logo__safe { stroke: var(--accent); transition: stroke .6s; }
+/* Obsidian's accent is neutral, so the default theme keeps the brand mint. */
+html:not(.th-dusk):not(.th-wine):not(.th-sea):not(.th-moss) .q-logo__safe { stroke: var(--good); }
+.q-logo__name {
+  font-family: var(--font-ui); font-weight: 600; letter-spacing: -0.01em;
+  font-size: calc(var(--q-logo-size, 26px) * .54); line-height: 1.5;
+}

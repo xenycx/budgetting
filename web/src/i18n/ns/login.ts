@@ -3,7 +3,7 @@ import { defineNs } from '../define'
 // Namespace "login" — /login page (owner: A10). Strings follow Login.dc.html.
 export const login = defineNs(
   {
-    pageTitle: 'შესვლა · ბიუჯეტი',
+    pageTitle: 'შესვლა · ქისა',
     theme: 'თემა',
     headline: 'ოჯახის ბიუჯეტი, ერთ სივრცეში',
     sub: 'ხარჯვისთვის ხელმისაწვდომი თანხა მხოლოდ რეალურად ჩარიცხული ფულიდან, საერთო ბიუჯეტი მთელი ოჯახისთვის და აგენტი, რომელიც ყოველ ცვლილებამდე გეკითხებათ.',
@@ -23,7 +23,7 @@ export const login = defineNs(
     lead: 'გამოიყენეთ Google ანგარიში, რომელიც ოჯახის ადმინისტრატორმა მოგიწვიათ.',
     google: 'Google-ით გაგრძელება',
     redirecting: 'გადამისამართება Google-ზე…',
-    asks: 'Budgetting Google-ს სთხოვს:',
+    asks: 'ქისა Google-ს სთხოვს:',
     scopes: [
       { title: 'სახელსა და ელფოსტას', why: 'ოჯახის სიასთან შესადარებლად.' },
       { title: 'Google Calendar-ის ღონისძიებებს', why: 'calendar.events — ბილეთების ღონისძიებების დასამატებლად და ხარჯთან დასაკავშირებლად.' },
@@ -51,7 +51,7 @@ export const login = defineNs(
     },
   },
   {
-    pageTitle: 'Sign in · Budgetting',
+    pageTitle: 'Sign in · Qisa',
     theme: 'Theme',
     headline: 'Your household budget, in one calm place',
     sub: 'Safe-to-Spend from money that has actually arrived, budgets the whole household shares, and an agent that asks before it changes anything.',
@@ -71,7 +71,7 @@ export const login = defineNs(
     lead: 'Use the Google account your household admin invited.',
     google: 'Continue with Google',
     redirecting: 'Redirecting to Google…',
-    asks: 'Budgetting will ask Google for:',
+    asks: 'Qisa will ask Google for:',
     scopes: [
       { title: 'Your name and email', why: 'To match you against the household list.' },
       { title: 'Google Calendar events', why: 'calendar.events, to add ticket events and link them to expenses.' },

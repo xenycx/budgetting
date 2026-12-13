@@ -1,7 +1,7 @@
 // Brand mark, language toggle and theme swatches for the signed-out pages (/login, /setup),
 // which render outside AppShell.
 import { useSession } from '../../app/session'
-import { Segmented, showToast, THEMES, usePreferences, useTheme } from '../../design'
+import { Logo, Segmented, showToast, THEMES, usePreferences, useTheme } from '../../design'
 import { useI18n, type Locale } from '../../i18n'
 import './public.css'
 
@@ -17,12 +17,10 @@ export function googleLoginHref(next: string | null): string {
 }
 
 export function Brand() {
+  const { t } = useI18n()
   return (
     <div className="pub-brand">
-      <span className="pub-brand__logo" aria-hidden="true">
-        ₾
-      </span>
-      <span className="pub-brand__name">Budgetting</span>
+      <Logo variant="full" size={28} name={t.app.name} title={t.app.name} />
     </div>
   )
 }

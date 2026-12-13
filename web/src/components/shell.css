@@ -14,10 +14,6 @@
 .shell__left { display: flex; align-items: center; gap: 24px; min-width: 0; }
 .shell__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
 .shell__brand:hover { color: var(--text); }
-.shell__logo {
-  width: 26px; height: 26px; border-radius: 7px; background: #F4F4F5; color: #08090C;
-  display: flex; align-items: center; justify-content: center; font-family: var(--font-latin); font-weight: 600; font-size: 14px;
-}
 .shell__name { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
 .shell__nav { display: flex; gap: 2px; font-size: 13px; min-width: 0; }
 .shell__nav a {

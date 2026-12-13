@@ -6,6 +6,7 @@ import { AgentDrawer, useAgentHotkey } from '../agent'
 import { useSession } from '../app/session'
 import type { Currency } from '../design/money'
 import { CURRENCIES, currencySymbol } from '../design/money'
+import { Logo } from '../design/brand/Logo'
 import { Icon } from '../design/icons'
 import { useDismiss } from '../design/hooks'
 import { Kbd, modKeyLabel, Segmented } from '../design/primitives'
@@ -85,10 +86,8 @@ function TopBar({ onAsk }: { onAsk: () => void }) {
       </a>
       <div className="shell__left">
         <Link to="/" className="shell__brand" aria-label={s.brand}>
-          <span className="shell__logo" aria-hidden="true">
-            ₾
-          </span>
-          <span className="shell__name">Budgetting</span>
+          <Logo size={26} title={null} />
+          <span className="shell__name">{s.brand}</span>
         </Link>
         <nav className="shell__nav" aria-label={s.nav.label}>
           <NavLink to="/" end>
