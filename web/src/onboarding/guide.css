@@ -92,3 +92,5 @@
 .guide__left { margin-top: 4px; font-weight: 600; }
 .guide__left dt, .guide__left dd { color: var(--good, var(--accent)) !important; font-size: 14px; }
 .guide__left.is-over dt, .guide__left.is-over dd { color: var(--over, #f87171) !important; }
+.guide__left.is-wait dt { color: var(--muted) !important; font-weight: 500; }
+.guide__sum dd .ui-skeleton { display: block; }

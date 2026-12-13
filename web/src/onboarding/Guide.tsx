@@ -13,7 +13,7 @@ import { createBill, deleteBill, getEnvelopes, listBills, listCategories, putEnv
 import { inviteMember, listMembers } from '../api/members'
 import { getHousehold, putHousehold, type Household } from '../api/setup'
 import { useSession } from '../app/session'
-import { AmountInput, Button, CURRENCIES, currencySymbol, Field, formatMoney, Icon, IconButton, Input, minorToDecimal, Modal, parseAmount, Select, setOnboardingDone, showToast, Skeleton, usePreferences } from '../design'
+import { AmountInput, Button, CURRENCIES, currencySymbol, Field, formatMoney, Icon, IconButton, Input, minorToDecimal, Modal, parseAmount, Select, setOnboardingDone, showToast, Skeleton, Spinner, usePreferences } from '../design'
 import { useI18n } from '../i18n'
 import { isEmail, inviteLink } from '../pages/family/model'
 import { ShareBody } from '../pages/family/Share'
@@ -520,6 +520,7 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
   )
   const [sug, setSug] = useState<BudgetSuggestion | null>(null)
   const [facts, setFacts] = useState<BudgetSuggestion | null>(null)
+  const [factsFailed, setFactsFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   // Ask the AI (or the built-in split) for limits; fills the form, saves nothing.
@@ -543,7 +544,7 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
     else
       budgetFacts()
         .then(setFacts)
-        .catch(() => undefined)
+        .catch(() => setFactsFailed(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -571,18 +572,24 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
   const income = (sug ?? facts)?.income_minor ?? null
   const bills = (sug ?? facts)?.bills_minor ?? 0
   const left = income != null && income > 0 ? income - bills - total : null
+  // Old numbers are hidden while the AI works or the saved-budget figures load.
+  const waiting = busy || (hasSaved && !sug && !facts && !factsFailed)
+  const sugText = (s: BudgetSuggestion) =>
+    s.source === 'ai' ? s.note?.trim() || g.fromAI : g.fromRules(g.reasons[s.reason as keyof typeof g.reasons] ?? g.reasons.ai_error)
+  const pending = <Skeleton width={88} height={13} radius={6} />
   return (
     <>
       <StepHead title={g.title} body={g.body} />
       <div className="guide__sug">
         {busy ? (
-          <span className="guide__sug-t">
-            <Icon name="sparkle" size={14} color="var(--accent)" /> {g.thinking}
+          <span className="guide__sug-t" role="status">
+            <Spinner size={14} />
+            <span>{g.thinking}</span>
           </span>
         ) : sug ? (
           <span className="guide__sug-t">
             <Icon name={sug.source === 'ai' ? 'sparkle' : 'info'} size={14} color={sug.source === 'ai' ? 'var(--accent)' : undefined} />
-            {sug.source === 'ai' ? sug.note || g.fromAI : g.fromRules(g.reasons[sug.reason as keyof typeof g.reasons] ?? g.reasons.ai_error)}
+            <span>{sugText(sug)}</span>
           </span>
         ) : (
           <span className="guide__sug-t dim">{g.savedNote}</span>
@@ -591,46 +598,67 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
           {sug || hasSaved ? g.again : g.suggest}
         </Button>
       </div>
-      {busy && !sug ? (
-        <Skeleton height={160} radius={12} />
-      ) : (
-        <div className="guide__budgets">
-          {data.categories.map((c) => (
-            <label key={c.id} className="guide__budget">
-              <span className="guide__budget-name">
-                <span className="guide__budget-dot" style={{ background: `var(--cat-${c.slug})` }} aria-hidden="true" />
-                {locale === 'ka' ? c.name_ka : c.name_en}
-              </span>
+      <div className="guide__budgets" aria-busy={busy || undefined}>
+        {data.categories.map((c) => (
+          <label key={c.id} className="guide__budget">
+            <span className="guide__budget-name">
+              <span className="guide__budget-dot" style={{ background: `var(--cat-${c.slug})` }} aria-hidden="true" />
+              {locale === 'ka' ? c.name_ka : c.name_en}
+            </span>
+            {busy ? (
+              <Skeleton height={50} radius={12} />
+            ) : (
               <AmountInput size="md" aria-label={locale === 'ka' ? c.name_ka : c.name_en} value={vals[c.id] ?? ''} onChange={(v) => setVals((s) => ({ ...s, [c.id]: v }))} currency="GEL" />
-            </label>
-          ))}
-        </div>
-      )}
-      <dl className="guide__sum">
-        {income != null && income > 0 && (
-          <>
-            <div>
-              <dt>{g.income}</dt>
-              <dd className="num">{money(income)}</dd>
-            </div>
-            <div>
-              <dt>− {g.bills}</dt>
-              <dd className="num">{money(bills)}</dd>
-            </div>
-          </>
-        )}
-        <div>
-          <dt>{income != null && income > 0 ? '− ' : ''}{g.total}</dt>
-          <dd className="num">{money(total)}</dd>
-        </div>
-        {left != null && (
-          <div className={`guide__left${left < 0 ? ' is-over' : ''}`}>
-            <dt>{left < 0 ? g.over : g.left}</dt>
-            <dd className="num">{money(Math.abs(left))}</dd>
+            )}
+          </label>
+        ))}
+      </div>
+      {waiting ? (
+        <dl className="guide__sum" aria-busy="true">
+          <div>
+            <dt>{g.income}</dt>
+            <dd>{pending}</dd>
           </div>
-        )}
-      </dl>
-      {income === 0 && <p className="guide__hint">{g.noIncome}</p>}
+          <div>
+            <dt>− {g.bills}</dt>
+            <dd>{pending}</dd>
+          </div>
+          <div>
+            <dt>− {g.total}</dt>
+            <dd>{busy ? pending : <span className="num">{money(total)}</span>}</dd>
+          </div>
+          <div className="guide__left is-wait">
+            <dt>{g.calculating}</dt>
+            <dd>{pending}</dd>
+          </div>
+        </dl>
+      ) : (
+        <dl className="guide__sum">
+          {income != null && income > 0 && (
+            <>
+              <div>
+                <dt>{g.income}</dt>
+                <dd className="num">{money(income)}</dd>
+              </div>
+              <div>
+                <dt>− {g.bills}</dt>
+                <dd className="num">{money(bills)}</dd>
+              </div>
+            </>
+          )}
+          <div>
+            <dt>{income != null && income > 0 ? '− ' : ''}{g.total}</dt>
+            <dd className="num">{money(total)}</dd>
+          </div>
+          {left != null && (
+            <div className={`guide__left${left < 0 ? ' is-over' : ''}`} aria-live="polite">
+              <dt>{left < 0 ? g.over : g.left}</dt>
+              <dd className="num">{money(Math.abs(left))}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {!waiting && income === 0 && <p className="guide__hint">{g.noIncome}</p>}
     </>
   )
 }

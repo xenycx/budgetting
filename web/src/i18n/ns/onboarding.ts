@@ -58,6 +58,7 @@ export const onboarding = defineNs(
       left: 'რჩება',
       over: 'შემოსავალს აჭარბებს',
       thinking: 'AI ითვლის…',
+      calculating: 'ითვლება…',
       fromAI: 'AI-ის შეთავაზება',
       fromRules: (why: string) => `მარტივი გაანგარიშება (${why}).`,
       reasons: {
@@ -148,6 +149,7 @@ export const onboarding = defineNs(
       left: 'Left over',
       over: 'Over your income by',
       thinking: 'The AI is working it out…',
+      calculating: 'Calculating…',
       fromAI: 'Suggested by the AI',
       fromRules: (why: string) => `A simple split (${why}).`,
       reasons: {
