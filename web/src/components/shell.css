@@ -77,23 +77,26 @@
 
 /* wide screens: sidebar */
 @media (min-width: 1200px) {
-  .shell { grid-template-columns: 232px minmax(0, 1fr); grid-template-areas: 'side top' 'side main'; }
+  .shell { grid-template-columns: 256px minmax(0, 1fr); grid-template-areas: 'side top' 'side main'; }
   .shell__side {
     position: sticky; top: 0; height: 100vh; height: 100dvh; flex-direction: column; align-items: stretch; gap: 4px;
-    padding: 14px 14px 16px; border-bottom: 0; border-right: 1px solid var(--divider);
+    padding: 16px 16px 18px; border-bottom: 0; border-right: 1px solid var(--divider);
     background: rgba(10, 11, 14, .45); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); z-index: 5;
   }
-  .shell__brand { padding: 4px 8px 14px; }
-  .shell__name { font-size: 15px; }
+  .shell__brand { padding: 4px 8px 16px; gap: 11px; }
+  .shell__brand .q-logo__mark { width: 29px; height: 29px; }
+  .shell__name { font-size: 16.5px; }
   .shell__add {
-    display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-bottom: 14px; border: 0;
-    border-radius: 12px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font: inherit; font-size: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 9px; height: 48px; margin-bottom: 16px; border: 0;
+    border-radius: 13px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font: inherit; font-size: 15.5px;
     font-weight: 600; cursor: pointer; transition: background-color .15s, transform .1s;
   }
+  .shell__add svg { width: 19px; height: 19px; }
   .shell__add:hover { background: var(--btn-primary-bg-hover); }
   .shell__add:active { transform: scale(.98); }
-  .shell__nav { flex: 1; flex-direction: column; gap: 2px; font-size: 14px; overflow: visible; }
-  .shell__nav a { height: 40px; padding: 0 12px; gap: 12px; border-radius: 10px; }
+  .shell__nav { flex: 1; flex-direction: column; gap: 3px; font-size: 15.5px; overflow: visible; }
+  .shell__nav a { height: 44px; padding: 0 13px; gap: 13px; border-radius: 11px; }
+  .shell__nav a svg { width: 19px; height: 19px; }
   .shell__nav-settings { margin-top: auto; }
   .shell__top { padding: 10px clamp(16px, 2vw, 32px); }
   .shell__fab { display: none; }
