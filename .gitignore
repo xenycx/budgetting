@@ -9,3 +9,9 @@ web/dist/*
 coverage.out
 /web/test-results/
 /web/playwright-report/
+
+# Assistant/tooling files: never commit
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.impeccable/
