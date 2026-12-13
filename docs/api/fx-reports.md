@@ -62,7 +62,7 @@ Errors: 422 `{"error":{"code":"validation","message":"invalid input","fields":{"
 How the numbers are built:
 - Every figure is a sum of `amount_gel_minor` over non-deleted transactions, bucketed by Asia/Tbilisi day or month.
 - With `cur=USD|EUR`, each figure is converted on its own from its GEL value at **today's** NBG rate, rounding half-even. Because of that, sums such as Σ days = cumulative, or income − spending = net, can be off by 1 minor unit after conversion. They are exact in GEL. Percentages and statuses are always computed in GEL.
-- Every response carries `scope`, `currency` and `fx_rate_micros` (`1000000` for GEL).
+- Every response carries `scope`, `currency` and `fx_rate_micros` (`1000000` for GEL). Exceptions: `goals-history` and `members` have no `scope` (goals have none; members always counts household rows), so they carry only `currency` and `fx_rate_micros` and ignore `?scope=`.
 - Envelopes (budgets) have no scope. `budget_minor` and the limits are household-wide for every `scope`, so `scope=personal` compares your personal spending against the household budget.
 
 ## GET /api/reports/pace
@@ -202,9 +202,221 @@ GET /api/reports/cashflow?period=2026-12&months=6
 }
 ```
 
+## GET /api/reports/categories-by-month
+
+Expense spending per category per month for the N months ending at `end`, oldest first (stacked bars / category trend lines).
+
+| Query | Default | Meaning |
+|---|---|---|
+| `months` | `6` | 1–24 (422 `fields.months`) |
+| `end` | current month | Last month of the window, `YYYY-MM` (422 `fields.end`). This endpoint reads `end`, not `period`. |
+| `scope`, `cur` | | As above |
+
+- `months` lists the window's months. Every category's `months` array has one entry per window month, zero-filled, in the same order.
+- `categories` lists only categories with spending in the window (archived ones included). It is sorted by `total_minor` descending; ties go by the category's seed order, then slug. It is `[]` when nothing was spent.
+- `totals` has the sum of all categories per month.
+- Uncategorised spending would show as `"category_id": null, "slug": "other", "color_slot": 0, "name_ka": "სხვა", "name_en": "Other"`. `color_slot` 0 means neutral (outside the 1–6 palette). The schema requires a category on every expense today, so this does not occur in practice.
+
+```http
+GET /api/reports/categories-by-month?months=6&end=2026-12
+```
+```json
+{
+  "scope": "all",
+  "currency": "GEL",
+  "fx_rate_micros": 1000000,
+  "months": ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
+  "categories": [
+    { "category_id": "f17c…", "slug": "health", "color_slot": 6, "name_ka": "ჯანმრთელობა", "name_en": "Health",
+      "months": [
+        { "month": "2026-07", "spent_minor": 0 },
+        { "month": "2026-08", "spent_minor": 0 },
+        { "month": "2026-09", "spent_minor": 0 },
+        { "month": "2026-10", "spent_minor": 0 },
+        { "month": "2026-11", "spent_minor": 40000 },
+        { "month": "2026-12", "spent_minor": 700 }
+      ],
+      "total_minor": 40700 },
+    { "category_id": "c913…", "slug": "dining", "color_slot": 4, "name_ka": "კვება", "name_en": "Dining",
+      "months": [
+        { "month": "2026-07", "spent_minor": 0 },
+        { "month": "2026-08", "spent_minor": 0 },
+        { "month": "2026-09", "spent_minor": 0 },
+        { "month": "2026-10", "spent_minor": 0 },
+        { "month": "2026-11", "spent_minor": 0 },
+        { "month": "2026-12", "spent_minor": 25500 }
+      ],
+      "total_minor": 25500 }
+  ],
+  "totals": [
+    { "month": "2026-07", "spent_minor": 0 },
+    { "month": "2026-08", "spent_minor": 0 },
+    { "month": "2026-09", "spent_minor": 0 },
+    { "month": "2026-10", "spent_minor": 0 },
+    { "month": "2026-11", "spent_minor": 41000 },
+    { "month": "2026-12", "spent_minor": 62200 }
+  ]
+}
+```
+`categories` is shortened here (transport and groceries follow).
+
+## GET /api/reports/top-merchants
+
+The period's expenses grouped by merchant (top merchants list).
+
+| Extra query | Default | Meaning |
+|---|---|---|
+| `limit` | `8` | 1–50 (422 `fields.limit`) |
+
+- Merchants are grouped after trimming spaces, ignoring case: `"Carrefour"` and `"  carrefour "` are one merchant. Expenses with an empty or blank merchant are left out of `items`.
+- `merchant` is the trimmed spelling of that merchant's most recent transaction.
+- `count` is the number of transactions.
+- `category_slug` is the category used most often for the merchant. Ties go to the category with more spending, then alphabetically by slug.
+- `total_minor` is **all** of the period's expenses, including those without a merchant. `share_pct` = spent / total × 100, an integer rounded half-even, computed in GEL. Shares don't have to add up to 100.
+- `items` is sorted by `spent_minor` descending, then `count` descending, then name. It is `[]` when there are none.
+
+```http
+GET /api/reports/top-merchants?period=2026-12
+```
+```json
+{
+  "period": "2026-12",
+  "items": [
+    { "merchant": "carrefour", "count": 3, "spent_minor": 9000, "category_slug": "groceries", "share_pct": 53 },
+    { "merchant": "Aversi",    "count": 1, "spent_minor": 2000, "category_slug": "health",    "share_pct": 12 },
+    { "merchant": "Bolt",      "count": 1, "spent_minor": 1500, "category_slug": "transport", "share_pct": 9 }
+  ],
+  "total_minor": 17000,
+  "scope": "all",
+  "currency": "GEL",
+  "fx_rate_micros": 1000000
+}
+```
+
+`?cur=USD` with USD at 2.5000: `"spent_minor": 3600` for carrefour, `"total_minor": 6800`; `share_pct` stays 53.
+
+## GET /api/reports/compare
+
+This period's spending per category vs the previous month.
+
+- **Current month** (`to_date: true`): day 1 through today (today included) is compared with the same number of days at the start of the previous month. `days` is the number of elapsed days including today. If the previous month is shorter, the whole previous month is used (March 31 compares with all of February).
+- **Any other month** (`to_date: false`): full month vs full previous month. `days` is the number of days in `period`.
+- `previous` is the month compared with (`YYYY-MM`).
+- `delta_pct` = (current − previous) / previous × 100, an integer rounded half-even, computed in GEL. It can be negative. It is `null` when previous is 0.
+- `categories` lists every category with spending in either window. It is sorted by `current_minor` descending, then `previous_minor` descending, then seed order. It is `[]` when there is none. Uncategorised spending uses the same `"other"` labels as categories-by-month.
+- `total` sums all categories.
+
+```http
+GET /api/reports/compare?period=2026-12
+```
+```json
+{
+  "period": "2026-12",
+  "previous": "2026-11",
+  "to_date": true,
+  "days": 13,
+  "total": { "current_minor": 62200, "previous_minor": 2000, "delta_pct": 3010 },
+  "categories": [
+    { "category_id": "c913…", "slug": "dining",    "color_slot": 4, "name_ka": "კვება",       "name_en": "Dining",
+      "current_minor": 25500, "previous_minor": 0,    "delta_pct": null },
+    { "category_id": "a2f7…", "slug": "transport", "color_slot": 3, "name_ka": "ტრანსპორტი",  "name_en": "Transport",
+      "current_minor": 21000, "previous_minor": 0,    "delta_pct": null },
+    { "category_id": "5b0c…", "slug": "groceries", "color_slot": 1, "name_ka": "სურსათი",     "name_en": "Groceries",
+      "current_minor": 15000, "previous_minor": 0,    "delta_pct": null },
+    { "category_id": "f17c…", "slug": "health",    "color_slot": 6, "name_ka": "ჯანმრთელობა", "name_en": "Health",
+      "current_minor": 700,   "previous_minor": 2000, "delta_pct": -65 }
+  ],
+  "scope": "all",
+  "currency": "GEL",
+  "fx_rate_micros": 1000000
+}
+```
+
+Past month (`?period=2026-11`): `"previous": "2026-10"`, `"to_date": false`, `"days": 30`.
+
+`?cur=USD` with USD at 2.5000: `"total": {"current_minor": 24880, "previous_minor": 800, "delta_pct": 3010}`.
+
+## GET /api/reports/goals-history
+
+Saved amount of each non-archived goal at the end of each of the last N months, oldest first (goal progress lines). Goals are household-wide, so there is no `scope` and no `period`: the window always ends at the current month.
+
+| Query | Default | Meaning |
+|---|---|---|
+| `months` | `12` | 1–24 (422 `fields.months`) |
+| `cur` | `GEL` | Display currency (422 `fields.cur`) |
+
+- Each goal has one point per month in `months`. The last point (current month) is the goal's current `saved_minor`. Earlier points are worked backwards: current saved − net contributions (withdrawals are negative) made after that month ended, Asia/Tbilisi. A saved amount not covered by contributions therefore shows in every month since the goal was created.
+- Months that ended before the goal was created are 0. Points are never below 0.
+- Goals are listed in creation order. `goals` is `[]` when there are none.
+- Each goal has its own currency. `target_minor` and `saved_minor` are converted from the goal's currency to `cur` at **today's** NBG rates, through GEL, rounded once half-even. A goal already in `cur` is not converted. A rate that can't be obtained, for `cur` or for a goal's currency, gives 502 `upstream`.
+
+```http
+GET /api/reports/goals-history?months=4
+```
+```json
+{
+  "currency": "GEL",
+  "fx_rate_micros": 1000000,
+  "months": ["2026-09", "2026-10", "2026-11", "2026-12"],
+  "goals": [
+    { "id": "0d6e…", "name": "Car", "color_slot": 2, "target_minor": 100000,
+      "points": [
+        { "month": "2026-09", "saved_minor": 10000 },
+        { "month": "2026-10", "saved_minor": 25000 },
+        { "month": "2026-11", "saved_minor": 35000 },
+        { "month": "2026-12", "saved_minor": 30000 }
+      ] },
+    { "id": "7a19…", "name": "Trip", "color_slot": 3, "target_minor": 125000,
+      "points": [
+        { "month": "2026-09", "saved_minor": 0 },
+        { "month": "2026-10", "saved_minor": 0 },
+        { "month": "2026-11", "saved_minor": 50000 },
+        { "month": "2026-12", "saved_minor": 50000 }
+      ] }
+  ]
+}
+```
+"Trip" is a USD goal (target $500.00, saved $200.00, created 2026-11-20) shown in GEL at 2.5000. With `?cur=USD` it is returned unchanged (`"target_minor": 50000`) and "Car" becomes `"target_minor": 40000` with points 4000, 10000, 14000, 12000.
+
+## GET /api/reports/members
+
+Household spending per person for the period (Family page). Only `scope = 'household'` expenses count. Personal rows are never included, not even the caller's. There is no `scope` parameter.
+
+| Query | Default | Meaning |
+|---|---|---|
+| `period` | current month | `YYYY-MM` (422 `fields.period`) |
+| `cur` | `GEL` | Display currency (422 `fields.cur`) |
+
+- `items` lists every current member: the ADMIN, and each MEMBER whose email is on the whitelist, even with zero spending. A user who is no longer a member is listed only if they have household spending in the period, so the items always add up to `total_minor`.
+- `count` is the number of household expenses the person entered.
+- `share_pct` = spent / total × 100, an integer rounded half-even, computed in GEL. It is 0 when the total is 0.
+- Sorted by `spent_minor` descending, then name, then email.
+
+```http
+GET /api/reports/members?period=2026-12
+```
+```json
+{
+  "currency": "GEL",
+  "fx_rate_micros": 1000000,
+  "period": "2026-12",
+  "total_minor": 59200,
+  "items": [
+    { "user_id": "3f2a…", "name": "A", "email": "a@example.ge", "avatar_url": "", "spent_minor": 38200, "count": 3, "share_pct": 65 },
+    { "user_id": "91bc…", "name": "B", "email": "b@example.ge", "avatar_url": "", "spent_minor": 21000, "count": 1, "share_pct": 35 },
+    { "user_id": "c07d…", "name": "C", "email": "c@example.ge", "avatar_url": "https://lh3.googleusercontent.com/…", "spent_minor": 0, "count": 0, "share_pct": 0 }
+  ]
+}
+```
+
+`?cur=USD` with USD at 2.5000: `"total_minor": 23680`, A `15280`, B `8400`; `share_pct` unchanged.
+
 Report errors, for example:
 - `{"error":{"code":"validation","message":"invalid input","fields":{"scope":"must be all, personal or household"}}}`
 - `fields.period`: "must be YYYY-MM"
 - `fields.cur`: "must be GEL, USD or EUR"
-- `fields.months`: "must be an integer from 1 to 24"
-- 502 `{"error":{"code":"upstream","message":"exchange rates unavailable"}}`, only when `cur` is not GEL
+- `fields.months`: "must be an integer from 1 to 24" (cashflow, categories-by-month, goals-history)
+- `fields.end`: "must be YYYY-MM" (categories-by-month)
+- `fields.limit`: "must be an integer from 1 to 50" (top-merchants)
+- categories-by-month, top-merchants and goals-history report several bad parameters together, e.g. `{"fields":{"end":"must be YYYY-MM","months":"must be an integer from 1 to 24"}}`
+- 502 `{"error":{"code":"upstream","message":"exchange rates unavailable"}}`, only when `cur` is not GEL (goals-history: also when a goal's own currency needs a rate that can't be obtained)

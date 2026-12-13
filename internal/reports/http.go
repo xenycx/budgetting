@@ -22,6 +22,11 @@ func (s *Service) Module() httpapi.Module {
 		r.Member.GET("/reports/pace", s.handlePace)
 		r.Member.GET("/reports/budget-vs-actual", s.handleBudgetVsActual)
 		r.Member.GET("/reports/cashflow", s.handleCashflow)
+		r.Member.GET("/reports/categories-by-month", s.handleCategoriesByMonth)
+		r.Member.GET("/reports/top-merchants", s.handleTopMerchants)
+		r.Member.GET("/reports/compare", s.handleCompare)
+		r.Member.GET("/reports/goals-history", s.handleGoalsHistory)
+		r.Member.GET("/reports/members", s.handleMembers)
 	})
 }
 
@@ -61,21 +66,40 @@ func (c *converter) m(v money.Minor) money.Minor {
 }
 
 func (s *Service) parse(c *gin.Context) (*request, bool) {
-	u := auth.MustUser(c)
-	fields := map[string]string{}
+	return s.parseWith(c, parseOpts{scope: true, periodKey: "period"}, nil)
+}
 
-	scope := c.DefaultQuery("scope", core.ScopeAll)
-	switch scope {
-	case core.ScopeAll, core.ScopePersonal, core.ScopeHousehold:
-	default:
-		fields["scope"] = "must be all, personal or household"
+// parseOpts selects which common parameters an endpoint reads.
+type parseOpts struct {
+	scope     bool   // read and validate ?scope=; otherwise scope stays "all" and is not used
+	periodKey string // query key of the month ("period", "end"); "" = always the current month
+}
+
+// parseWith parses the common query. fields may carry validation errors of
+// endpoint-specific parameters so that all errors are reported together.
+func (s *Service) parseWith(c *gin.Context, o parseOpts, fields map[string]string) (*request, bool) {
+	u := auth.MustUser(c)
+	if fields == nil {
+		fields = map[string]string{}
+	}
+
+	scope := core.ScopeAll
+	if o.scope {
+		scope = c.DefaultQuery("scope", core.ScopeAll)
+		switch scope {
+		case core.ScopeAll, core.ScopePersonal, core.ScopeHousehold:
+		default:
+			fields["scope"] = "must be all, personal or household"
+		}
 	}
 
 	p := s.CurrentPeriod()
-	if v := c.Query("period"); v != "" {
-		var err error
-		if p, err = ParsePeriod(v); err != nil {
-			fields["period"] = "must be YYYY-MM"
+	if o.periodKey != "" {
+		if v := c.Query(o.periodKey); v != "" {
+			var err error
+			if p, err = ParsePeriod(v); err != nil {
+				fields[o.periodKey] = "must be YYYY-MM"
+			}
 		}
 	}
 

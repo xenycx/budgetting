@@ -107,6 +107,167 @@ func (q *Queries) ReportBudgetVsActual(ctx context.Context, arg ReportBudgetVsAc
 	return items, nil
 }
 
+const reportCategoryMonthlySpend = `-- name: ReportCategoryMonthlySpend :many
+SELECT to_char(t.occurred_at AT TIME ZONE $1::text, 'YYYY-MM')::text AS period,
+       t.category_id,
+       SUM(t.amount_gel_minor)::bigint AS spent_minor
+FROM transactions t
+WHERE t.deleted_at IS NULL
+  AND t.kind = 'expense'
+  AND t.occurred_at >= $2 AND t.occurred_at < $3
+  AND (
+        ($4::text = 'all' AND (t.scope = 'household' OR (t.scope = 'personal' AND t.user_id = $5::uuid)))
+     OR ($4::text = 'personal' AND t.scope = 'personal' AND t.user_id = $5::uuid)
+     OR ($4::text = 'household' AND t.scope = 'household')
+  )
+GROUP BY 1, 2
+ORDER BY 1
+`
+
+type ReportCategoryMonthlySpendParams struct {
+	Tz     string    `json:"tz"`
+	FromAt time.Time `json:"from_at"`
+	ToAt   time.Time `json:"to_at"`
+	Scope  string    `json:"scope"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type ReportCategoryMonthlySpendRow struct {
+	Period     string     `json:"period"`
+	CategoryID *uuid.UUID `json:"category_id"`
+	SpentMinor int64      `json:"spent_minor"`
+}
+
+// Expense spending per (month, category) in [from_at, to_at). category_id is
+// NULL for uncategorised rows (not possible today: expense_has_category).
+func (q *Queries) ReportCategoryMonthlySpend(ctx context.Context, arg ReportCategoryMonthlySpendParams) ([]ReportCategoryMonthlySpendRow, error) {
+	rows, err := q.db.Query(ctx, reportCategoryMonthlySpend,
+		arg.Tz,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Scope,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportCategoryMonthlySpendRow{}
+	for rows.Next() {
+		var i ReportCategoryMonthlySpendRow
+		if err := rows.Scan(&i.Period, &i.CategoryID, &i.SpentMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportCategoryNames = `-- name: ReportCategoryNames :many
+SELECT c.id, c.slug, c.color_slot, c.sort, c.archived,
+       COALESCE(ka.name, c.slug)::text AS name_ka,
+       COALESCE(en.name, c.slug)::text AS name_en
+FROM categories c
+LEFT JOIN category_i18n ka ON ka.category_id = c.id AND ka.locale = 'ka'
+LEFT JOIN category_i18n en ON en.category_id = c.id AND en.locale = 'en'
+ORDER BY c.sort, c.slug
+`
+
+type ReportCategoryNamesRow struct {
+	ID        uuid.UUID `json:"id"`
+	Slug      string    `json:"slug"`
+	ColorSlot int16     `json:"color_slot"`
+	Sort      int16     `json:"sort"`
+	Archived  bool      `json:"archived"`
+	NameKa    string    `json:"name_ka"`
+	NameEn    string    `json:"name_en"`
+}
+
+// Every category (archived included) with its names, for labelling report rows.
+func (q *Queries) ReportCategoryNames(ctx context.Context) ([]ReportCategoryNamesRow, error) {
+	rows, err := q.db.Query(ctx, reportCategoryNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportCategoryNamesRow{}
+	for rows.Next() {
+		var i ReportCategoryNamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.ColorSlot,
+			&i.Sort,
+			&i.Archived,
+			&i.NameKa,
+			&i.NameEn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportCategorySpend = `-- name: ReportCategorySpend :many
+SELECT t.category_id,
+       SUM(t.amount_gel_minor)::bigint AS spent_minor
+FROM transactions t
+WHERE t.deleted_at IS NULL
+  AND t.kind = 'expense'
+  AND t.occurred_at >= $1 AND t.occurred_at < $2
+  AND (
+        ($3::text = 'all' AND (t.scope = 'household' OR (t.scope = 'personal' AND t.user_id = $4::uuid)))
+     OR ($3::text = 'personal' AND t.scope = 'personal' AND t.user_id = $4::uuid)
+     OR ($3::text = 'household' AND t.scope = 'household')
+  )
+GROUP BY 1
+`
+
+type ReportCategorySpendParams struct {
+	FromAt time.Time `json:"from_at"`
+	ToAt   time.Time `json:"to_at"`
+	Scope  string    `json:"scope"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type ReportCategorySpendRow struct {
+	CategoryID *uuid.UUID `json:"category_id"`
+	SpentMinor int64      `json:"spent_minor"`
+}
+
+// Expense spending per category in [from_at, to_at).
+func (q *Queries) ReportCategorySpend(ctx context.Context, arg ReportCategorySpendParams) ([]ReportCategorySpendRow, error) {
+	rows, err := q.db.Query(ctx, reportCategorySpend,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Scope,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportCategorySpendRow{}
+	for rows.Next() {
+		var i ReportCategorySpendRow
+		if err := rows.Scan(&i.CategoryID, &i.SpentMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reportDailySpend = `-- name: ReportDailySpend :many
 
 SELECT (t.occurred_at AT TIME ZONE $1::text)::date AS day,
@@ -157,6 +318,233 @@ func (q *Queries) ReportDailySpend(ctx context.Context, arg ReportDailySpendPara
 	for rows.Next() {
 		var i ReportDailySpendRow
 		if err := rows.Scan(&i.Day, &i.SpentMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportGoalContributionsByMonth = `-- name: ReportGoalContributionsByMonth :many
+SELECT gc.goal_id,
+       to_char(gc.created_at AT TIME ZONE $1::text, 'YYYY-MM')::text AS period,
+       SUM(gc.amount_minor)::bigint AS amount_minor
+FROM goal_contributions gc
+JOIN goals g ON g.id = gc.goal_id
+WHERE NOT g.archived
+  AND gc.created_at >= $2 AND gc.created_at < $3
+GROUP BY 1, 2
+`
+
+type ReportGoalContributionsByMonthParams struct {
+	Tz     string    `json:"tz"`
+	FromAt time.Time `json:"from_at"`
+	ToAt   time.Time `json:"to_at"`
+}
+
+type ReportGoalContributionsByMonthRow struct {
+	GoalID      uuid.UUID `json:"goal_id"`
+	Period      string    `json:"period"`
+	AmountMinor int64     `json:"amount_minor"`
+}
+
+// Net contributions per (goal, month) in [from_at, to_at) for non-archived goals.
+func (q *Queries) ReportGoalContributionsByMonth(ctx context.Context, arg ReportGoalContributionsByMonthParams) ([]ReportGoalContributionsByMonthRow, error) {
+	rows, err := q.db.Query(ctx, reportGoalContributionsByMonth, arg.Tz, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportGoalContributionsByMonthRow{}
+	for rows.Next() {
+		var i ReportGoalContributionsByMonthRow
+		if err := rows.Scan(&i.GoalID, &i.Period, &i.AmountMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportGoals = `-- name: ReportGoals :many
+SELECT id, name, color_slot, target_minor, saved_minor, currency, created_at
+FROM goals
+WHERE NOT archived
+ORDER BY created_at, id
+`
+
+type ReportGoalsRow struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	ColorSlot   int16     `json:"color_slot"`
+	TargetMinor int64     `json:"target_minor"`
+	SavedMinor  int64     `json:"saved_minor"`
+	Currency    string    `json:"currency"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// Non-archived goals (household-wide, no scope).
+func (q *Queries) ReportGoals(ctx context.Context) ([]ReportGoalsRow, error) {
+	rows, err := q.db.Query(ctx, reportGoals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportGoalsRow{}
+	for rows.Next() {
+		var i ReportGoalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ColorSlot,
+			&i.TargetMinor,
+			&i.SavedMinor,
+			&i.Currency,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportMemberSpend = `-- name: ReportMemberSpend :many
+WITH s AS (
+    SELECT t.user_id, SUM(t.amount_gel_minor)::bigint AS spent_minor, count(*)::bigint AS tx_count
+    FROM transactions t
+    WHERE t.deleted_at IS NULL
+      AND t.kind = 'expense'
+      AND t.scope = 'household'
+      AND t.occurred_at >= $1 AND t.occurred_at < $2
+    GROUP BY t.user_id
+)
+SELECT u.id AS user_id, u.name, u.email, u.avatar_url,
+       COALESCE(s.spent_minor, 0)::bigint AS spent_minor,
+       COALESCE(s.tx_count, 0)::bigint AS tx_count
+FROM users u
+LEFT JOIN s ON s.user_id = u.id
+WHERE s.user_id IS NOT NULL
+   OR u.role = 'ADMIN'
+   OR EXISTS (SELECT 1 FROM member_whitelist w WHERE w.email = u.email)
+ORDER BY spent_minor DESC, u.name, u.email
+`
+
+type ReportMemberSpendParams struct {
+	FromAt time.Time `json:"from_at"`
+	ToAt   time.Time `json:"to_at"`
+}
+
+type ReportMemberSpendRow struct {
+	UserID     uuid.UUID `json:"user_id"`
+	Name       string    `json:"name"`
+	Email      string    `json:"email"`
+	AvatarUrl  string    `json:"avatar_url"`
+	SpentMinor int64     `json:"spent_minor"`
+	TxCount    int64     `json:"tx_count"`
+}
+
+// Household expense spending per user in [from_at, to_at). Personal rows are
+// never counted. Lists every current member (ADMIN, or MEMBER on the
+// whitelist) even with zero spending, plus any other user who has household
+// spending in the window (so the items add up to the total).
+func (q *Queries) ReportMemberSpend(ctx context.Context, arg ReportMemberSpendParams) ([]ReportMemberSpendRow, error) {
+	rows, err := q.db.Query(ctx, reportMemberSpend, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportMemberSpendRow{}
+	for rows.Next() {
+		var i ReportMemberSpendRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Name,
+			&i.Email,
+			&i.AvatarUrl,
+			&i.SpentMinor,
+			&i.TxCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportMerchantSpend = `-- name: ReportMerchantSpend :many
+SELECT lower(btrim(t.merchant))::text AS merchant_key,
+       (array_agg(btrim(t.merchant) ORDER BY t.occurred_at DESC, t.id DESC))[1]::text AS last_merchant,
+       MAX(t.occurred_at)::timestamptz AS last_at,
+       t.category_id,
+       count(*)::bigint AS tx_count,
+       SUM(t.amount_gel_minor)::bigint AS spent_minor
+FROM transactions t
+WHERE t.deleted_at IS NULL
+  AND t.kind = 'expense'
+  AND btrim(t.merchant) <> ''
+  AND t.occurred_at >= $1 AND t.occurred_at < $2
+  AND (
+        ($3::text = 'all' AND (t.scope = 'household' OR (t.scope = 'personal' AND t.user_id = $4::uuid)))
+     OR ($3::text = 'personal' AND t.scope = 'personal' AND t.user_id = $4::uuid)
+     OR ($3::text = 'household' AND t.scope = 'household')
+  )
+GROUP BY 1, t.category_id
+`
+
+type ReportMerchantSpendParams struct {
+	FromAt time.Time `json:"from_at"`
+	ToAt   time.Time `json:"to_at"`
+	Scope  string    `json:"scope"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type ReportMerchantSpendRow struct {
+	MerchantKey  string     `json:"merchant_key"`
+	LastMerchant string     `json:"last_merchant"`
+	LastAt       time.Time  `json:"last_at"`
+	CategoryID   *uuid.UUID `json:"category_id"`
+	TxCount      int64      `json:"tx_count"`
+	SpentMinor   int64      `json:"spent_minor"`
+}
+
+// Expenses with a non-empty merchant in [from_at, to_at), grouped by the
+// trimmed, lower-cased merchant and category. last_merchant is the trimmed
+// spelling of the latest row of the group.
+func (q *Queries) ReportMerchantSpend(ctx context.Context, arg ReportMerchantSpendParams) ([]ReportMerchantSpendRow, error) {
+	rows, err := q.db.Query(ctx, reportMerchantSpend,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Scope,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportMerchantSpendRow{}
+	for rows.Next() {
+		var i ReportMerchantSpendRow
+		if err := rows.Scan(
+			&i.MerchantKey,
+			&i.LastMerchant,
+			&i.LastAt,
+			&i.CategoryID,
+			&i.TxCount,
+			&i.SpentMinor,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
