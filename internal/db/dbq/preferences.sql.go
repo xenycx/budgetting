@@ -8,6 +8,7 @@ package dbq
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -15,7 +16,7 @@ import (
 const ensurePreferences = `-- name: EnsurePreferences :one
 INSERT INTO user_preferences (user_id, locale) VALUES ($1, $2)
 ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
-RETURNING user_id, theme, chart, widgets, locale, display_currency, updated_at
+RETURNING user_id, theme, chart, widgets, locale, display_currency, updated_at, onboarded_at
 `
 
 type EnsurePreferencesParams struct {
@@ -34,12 +35,13 @@ func (q *Queries) EnsurePreferences(ctx context.Context, arg EnsurePreferencesPa
 		&i.Locale,
 		&i.DisplayCurrency,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 	)
 	return i, err
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT user_id, theme, chart, widgets, locale, display_currency, updated_at FROM user_preferences WHERE user_id = $1
+SELECT user_id, theme, chart, widgets, locale, display_currency, updated_at, onboarded_at FROM user_preferences WHERE user_id = $1
 `
 
 func (q *Queries) GetPreferences(ctx context.Context, userID uuid.UUID) (UserPreference, error) {
@@ -53,6 +55,33 @@ func (q *Queries) GetPreferences(ctx context.Context, userID uuid.UUID) (UserPre
 		&i.Locale,
 		&i.DisplayCurrency,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
+	)
+	return i, err
+}
+
+const setOnboarded = `-- name: SetOnboarded :one
+UPDATE user_preferences SET onboarded_at = $2, updated_at = now()
+WHERE user_id = $1 RETURNING user_id, theme, chart, widgets, locale, display_currency, updated_at, onboarded_at
+`
+
+type SetOnboardedParams struct {
+	UserID      uuid.UUID  `json:"user_id"`
+	OnboardedAt *time.Time `json:"onboarded_at"`
+}
+
+func (q *Queries) SetOnboarded(ctx context.Context, arg SetOnboardedParams) (UserPreference, error) {
+	row := q.db.QueryRow(ctx, setOnboarded, arg.UserID, arg.OnboardedAt)
+	var i UserPreference
+	err := row.Scan(
+		&i.UserID,
+		&i.Theme,
+		&i.Chart,
+		&i.Widgets,
+		&i.Locale,
+		&i.DisplayCurrency,
+		&i.UpdatedAt,
+		&i.OnboardedAt,
 	)
 	return i, err
 }
@@ -60,7 +89,7 @@ func (q *Queries) GetPreferences(ctx context.Context, userID uuid.UUID) (UserPre
 const updatePreferences = `-- name: UpdatePreferences :one
 UPDATE user_preferences SET
     theme = $2, chart = $3, widgets = $4, locale = $5, display_currency = $6, updated_at = now()
-WHERE user_id = $1 RETURNING user_id, theme, chart, widgets, locale, display_currency, updated_at
+WHERE user_id = $1 RETURNING user_id, theme, chart, widgets, locale, display_currency, updated_at, onboarded_at
 `
 
 type UpdatePreferencesParams struct {
@@ -90,6 +119,7 @@ func (q *Queries) UpdatePreferences(ctx context.Context, arg UpdatePreferencesPa
 		&i.Locale,
 		&i.DisplayCurrency,
 		&i.UpdatedAt,
+		&i.OnboardedAt,
 	)
 	return i, err
 }

@@ -240,4 +240,5 @@ type UserPreference struct {
 	Locale          string          `json:"locale"`
 	DisplayCurrency string          `json:"display_currency"`
 	UpdatedAt       time.Time       `json:"updated_at"`
+	OnboardedAt     *time.Time      `json:"onboarded_at"`
 }

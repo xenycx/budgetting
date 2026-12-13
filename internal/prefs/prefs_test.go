@@ -60,11 +60,15 @@ func (h *harness) user(email, role, locale string) session {
 }
 
 func (h *harness) do(method, body string, s session) *httptest.ResponseRecorder {
+	return h.doPath(method, "/api/preferences", body, s)
+}
+
+func (h *harness) doPath(method, path, body string, s session) *httptest.ResponseRecorder {
 	var r io.Reader
 	if body != "" {
 		r = strings.NewReader(body)
 	}
-	req := httptest.NewRequest(method, "/api/preferences", r)
+	req := httptest.NewRequest(method, path, r)
 	req.Header.Set("Content-Type", "application/json")
 	if s.token != "" {
 		req.AddCookie(&http.Cookie{Name: auth.CookieSession, Value: s.token})
@@ -187,5 +191,49 @@ func TestPutValidation(t *testing.T) {
 	// Nothing was stored.
 	if g := decodePrefs(t, h.do(http.MethodGet, "", m)); g.Theme != "obsidian" {
 		t.Fatalf("invalid PUT changed prefs: %+v", g)
+	}
+}
+
+func TestNewThemes(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin@example.com", "ADMIN", "ka")
+	m := h.user("m@example.com", "MEMBER", "ka")
+	for _, th := range []string{"honey", "plum", "river", "snow", "contrast"} {
+		body := strings.Replace(valid, `"dusk"`, `"`+th+`"`, 1)
+		if p := decodePrefs(t, h.do(http.MethodPut, body, m)); p.Theme != th {
+			t.Fatalf("theme %s: %+v", th, p)
+		}
+	}
+}
+
+func TestOnboarding(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin@example.com", "ADMIN", "ka")
+	m := h.user("m@example.com", "MEMBER", "ka")
+	if p := decodePrefs(t, h.do(http.MethodGet, "", m)); p.OnboardingDone {
+		t.Fatal("a new user starts with the guide")
+	}
+	if p := decodePrefs(t, h.doPath(http.MethodPost, "/api/preferences/onboarding", `{"done":true}`, m)); !p.OnboardingDone {
+		t.Fatal("done not saved")
+	}
+	// A full PUT keeps the flag (it is not part of the PUT document).
+	if p := decodePrefs(t, h.do(http.MethodPut, valid, m)); !p.OnboardingDone {
+		t.Fatal("PUT reset the flag")
+	}
+	if rec := h.do(http.MethodPut, strings.Replace(valid, `{"theme"`, `{"onboarding_done":true,"theme"`, 1), m); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("PUT with onboarding_done: %d", rec.Code)
+	}
+	if p := decodePrefs(t, h.doPath(http.MethodPost, "/api/preferences/onboarding", `{"done":false}`, m)); p.OnboardingDone {
+		t.Fatal("reset not saved")
+	}
+	for _, bad := range []string{`{}`, `{"done":"yes"}`, `{"done":true,"x":1}`} {
+		if rec := h.doPath(http.MethodPost, "/api/preferences/onboarding", bad, m); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%s: %d", bad, rec.Code)
+		}
+	}
+	noCSRF := m
+	noCSRF.csrf = "x"
+	if rec := h.doPath(http.MethodPost, "/api/preferences/onboarding", `{"done":true}`, noCSRF); rec.Code != http.StatusForbidden {
+		t.Fatalf("csrf: %d", rec.Code)
 	}
 }

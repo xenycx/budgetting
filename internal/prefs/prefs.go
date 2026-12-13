@@ -24,7 +24,7 @@ import (
 
 // Allowed values (mirrored by the DB CHECK constraints where present).
 var (
-	Themes       = []string{"obsidian", "dusk", "wine", "sea", "moss"}
+	Themes       = []string{"obsidian", "dusk", "wine", "sea", "moss", "honey", "plum", "river", "snow", "contrast"}
 	ChartMetrics = []string{"daily", "pace"}
 	ChartTypes   = []string{"area", "line", "bars"}
 	Locales      = []string{"ka", "en"}
@@ -50,6 +50,7 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
 func (s *Service) Register(r *httpapi.Routes) {
 	r.Member.GET("/preferences", s.get)
 	r.Member.PUT("/preferences", s.put)
+	r.Member.POST("/preferences/onboarding", s.onboarding)
 }
 
 // Chart is the hero-chart configuration.
@@ -73,7 +74,9 @@ type Preferences struct {
 	Widgets         Widgets   `json:"widgets"`
 	Locale          string    `json:"locale"`
 	DisplayCurrency string    `json:"display_currency"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	// OnboardingDone is read-only here: set it with POST /api/preferences/onboarding.
+	OnboardingDone bool      `json:"onboarding_done"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 func fromRow(r dbq.UserPreference) Preferences {
@@ -83,6 +86,7 @@ func fromRow(r dbq.UserPreference) Preferences {
 		Widgets:         Widgets{Hero: true, Budget: true, Recent: true, Upcoming: true},
 		Locale:          r.Locale,
 		DisplayCurrency: strings.TrimSpace(r.DisplayCurrency),
+		OnboardingDone:  r.OnboardedAt != nil,
 		UpdatedAt:       r.UpdatedAt,
 	}
 	_ = json.Unmarshal(r.Chart, &p.Chart) // missing keys keep the defaults
@@ -242,6 +246,7 @@ func (s *Service) put(c *gin.Context) {
 		}
 		b, a := fromRow(before), fromRow(out)
 		b.UpdatedAt, a.UpdatedAt = time.Time{}, time.Time{}
+		b.OnboardingDone, a.OnboardingDone = false, false
 		if b == a {
 			return nil
 		}
@@ -251,6 +256,41 @@ func (s *Service) put(c *gin.Context) {
 		return q.InsertAudit(ctx, dbq.InsertAuditParams{
 			UserID: &uid, Actor: "user", Action: "preferences.update", Entity: "user_preferences", EntityID: p.ID.String(), Before: bj, After: aj,
 		})
+	})
+	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	httpapi.OK(c, fromRow(out))
+}
+
+// onboarding marks the first-run guide finished or skipped ({"done": true}),
+// or starts it again ({"done": false}). 200 → the preferences document.
+func (s *Service) onboarding(c *gin.Context) {
+	var in struct {
+		Done *bool `json:"done"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || in.Done == nil {
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"done": "must be a boolean"}))
+		return
+	}
+	ctx := c.Request.Context()
+	var out dbq.UserPreference
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		if _, err := s.ensure(c, q); err != nil {
+			return err
+		}
+		var at *time.Time
+		if *in.Done {
+			now := time.Now()
+			at = &now
+		}
+		var err error
+		out, err = q.SetOnboarded(ctx, dbq.SetOnboardedParams{UserID: auth.MustUser(c).ID, OnboardedAt: at})
+		return err
 	})
 	if err != nil {
 		httpapi.Fail(c, err)
