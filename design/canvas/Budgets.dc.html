@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>Budgets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+Georgian:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#08090C}
+a{color:#A1A1AA}a:hover{color:#FAFAFA}
+.th-obsidian{--accent:#E4E4E7;--glow:rgba(255,255,255,.05);--surf:rgba(22,24,29,.65)}.th-dusk{--accent:#F2A65A;--glow:rgba(242,166,90,.14);--surf:rgba(30,23,20,.62)}.th-wine{--accent:#E7728F;--glow:rgba(200,60,90,.16);--surf:rgba(30,19,23,.62)}.th-sea{--accent:#4FC1C9;--glow:rgba(60,170,180,.14);--surf:rgba(16,25,28,.62)}.th-moss{--accent:#A8D07A;--glow:rgba(140,190,90,.13);--surf:rgba(21,26,19,.62)}
+.glass{background:var(--surf,rgba(22,24,29,.65));backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid rgba(255,255,255,.08);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes draw{from{stroke-dashoffset:1400}to{stroke-dashoffset:0}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes b0{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}@keyframes b1{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.in{animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}.grow{transform-box:fill-box;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.7,.2,1) both}
+.draw{stroke-dasharray:1400;animation:draw 1.4s cubic-bezier(.2,.7,.2,1) both}.fade{animation:fade .8s ease both}
+.b0{display:inline-block;animation:b0 .45s ease}.b1{display:inline-block;animation:b1 .45s ease}
+.bar{transition:width 1s cubic-bezier(.2,.7,.2,1),background .3s}
+.btn{cursor:pointer;transition:background .15s,transform .1s,border-color .2s}.btn:hover{background:rgba(255,255,255,.08)!important}.btn:active{transform:scale(.96)}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="min-height: 100vh; background: radial-gradient(ellipse 80% 50% at 50% -20%, var(--glow), transparent), #08090C; color: #FAFAFA; font-family: {{font}}; line-height: 1.5">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 32px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+  <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div style="width: 26px; height: 26px; border-radius: 7px; background: #F4F4F5; color: #08090C; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; font-family: 'Inter', 'Noto Sans Georgian', sans-serif">₾</div>
+      <span style="font-weight: 600; font-size: 14px">Budgetting</span>
+    </div>
+    <nav style="display: flex; gap: 2px; flex-wrap: wrap; font-size: 13px">
+      <a href="Main.dc.html" style="padding: 6px 12px; border-radius: 8px; text-decoration: none">{{t.dashboard}}</a>
+      <a href="#" style="padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,0.07); color: #FAFAFA; text-decoration: none">{{t.budgets}}</a>
+      <a href="Income.dc.html" style="padding: 6px 12px; border-radius: 8px; text-decoration: none">{{t.income}}</a>
+      <a href="Setup.dc.html" style="padding: 6px 12px; border-radius: 8px; text-decoration: none">{{t.setup}}</a>
+    </nav>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+    <div class="glass" style="display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 10px">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="5">
+        <button class="btn" onClick="{{th.pick}}" aria-label="{{th.name}}" title="{{th.name}}" style="width: 28px; height: 28px; border-radius: 50%; border: 1px solid {{th.ring}}; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><span style="width: 14px; height: 14px; border-radius: 50%; background: {{th.color}}"></span></button>
+      </sc-for>
+    </div>
+    <div class="glass" style="display: flex; padding: 3px; border-radius: 10px; gap: 2px">
+      <sc-for list="{{langs}}" as="l" hint-placeholder-count="2">
+        <button onClick="{{l.pick}}" style="height: 28px; min-width: 36px; border: 0; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .2s, color .2s; background: {{l.bg}}; color: {{l.fg}}">{{l.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+  <div class="in" style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px">
+    <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.5">{{t.title}}</h1>
+      <span style="font-size: 15px; color: #A1A1AA">{{t.month}}</span>
+    </div>
+    <span style="font-size: 13px; color: #8A8F98">{{t.sub}}</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px">
+    <sc-for list="{{tiles}}" as="ti" hint-placeholder-count="4">
+      <section class="glass in" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; animation-delay: {{ti.delay}}">
+        <div style="font-size: 12px; color: #A1A1AA">{{ti.label}}</div>
+        <div class="num" style="font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.3; white-space: nowrap">{{ti.value}}</div>
+        <div style="height: 4px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden"><div class="bar" style="height: 100%; border-radius: 999px; width: {{ti.w}}%; background: {{ti.color}}"></div></div>
+        <div style="font-size: 12px; color: #8A8F98">{{ti.hint}}</div>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+    <section class="glass in" style="flex: 3 1 600px; min-width: 0; padding: 20px 12px 10px; box-sizing: border-box; animation-delay: .1s">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 12px 12px">
+        <div>
+          <h2 style="margin: 0 0 4px; font-size: 13px; font-weight: 500; color: #A1A1AA">{{t.envelopes}}</h2>
+          <div class="num" style="display: flex; align-items: baseline; flex-wrap: wrap; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25">
+            <span style="font-family: 'Inter', 'Noto Sans Georgian', sans-serif; font-weight: 400">{{rem.pre}}</span>
+            <sc-for list="{{rem.groups}}" as="g" hint-placeholder-count="1"><span style="margin-left: {{g.ml}}">{{g.d}}</span></sc-for>
+            <span style="color: #8A8F98; font-size: 20px">{{rem.dec}}</span>
+            <span style="color: #8A8F98; font-size: 20px; margin-left: 0.18em; font-family: 'Inter', 'Noto Sans Georgian', sans-serif; font-weight: 400">{{rem.sym}}</span>
+          </div>
+          <div style="font-size: 13px; color: #A1A1AA">{{remLine}}</div>
+        </div>
+        <div style="font-size: 12px; color: #8A8F98; text-align: right"><span class="num" style="color: #FAFAFA">{{carriedTotal}}</span> {{t.carried}}</div>
+      </div>
+      <sc-for list="{{envs}}" as="e" hint-placeholder-count="6">
+        <div style="padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+            <div style="width: 32px; height: 32px; flex: none; border-radius: 50%; background: {{e.badge}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{e.color}}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{e.icon}}"></path></svg>
+            </div>
+            <div style="flex: 1 1 140px; min-width: 0">
+              <div style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.name}}</div>
+              <div style="font-size: 12px; color: #A1A1AA; display: flex; align-items: center; gap: 6px; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; flex: none; background: {{e.sColor}}"></span><span style="color: {{e.sColor}}">{{e.status}}</span><span class="num">· {{e.spent}} {{t.spent}}</span></div>
+            </div>
+            <button class="btn" onClick="{{e.toggleRoll}}" aria-pressed="{{e.rollOn}}" style="height: 30px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; display: flex; align-items: center; gap: 6px; border: 1px solid {{e.rollBorder}}; background: {{e.rollBg}}; color: {{e.rollFg}}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0113.7-5.7L20 8.5M20 4v4.5h-4.5"></path></svg>{{t.rollover}}<span class="num">{{e.rollAmt}}</span>
+            </button>
+            <div style="display: flex; align-items: center; gap: 2px; border-radius: 10px; background: rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); padding: 2px">
+              <button class="btn" onClick="{{e.dec}}" aria-label="{{e.decLabel}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #A1A1AA; font: inherit; font-size: 16px; line-height: 1">−</button>
+              <span class="num" style="min-width: 92px; text-align: center; font-size: 13px">{{e.limit}}</span>
+              <button class="btn" onClick="{{e.inc}}" aria-label="{{e.incLabel}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: #A1A1AA; font: inherit; font-size: 16px; line-height: 1">+</button>
+            </div>
+            <div style="min-width: 104px; text-align: right">
+              <div class="num" style="font-size: 14px; white-space: nowrap; color: {{e.availColor}}">{{e.avail}}</div>
+              <div style="font-size: 11px; color: #8A8F98">{{t.avail}}</div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; padding-left: 44px">
+            <div style="flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden"><div class="bar" style="height: 100%; border-radius: 999px; width: {{e.w}}%; background: {{e.barColor}}"></div></div>
+            <span class="num" style="font-size: 11px; color: #A1A1AA; min-width: 34px; text-align: right">{{e.pct}}%</span>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="flex: 2 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <section class="glass in" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; animation-delay: .16s">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 500; color: #A1A1AA">{{t.pace}}</h2>
+        <div class="num" style="font-size: 12px; color: #D4D4D8; min-height: 18px">{{paceRead}}</div>
+        <svg viewBox="0 0 600 240" role="img" aria-label="{{t.pace}}" style="width: 100%; height: auto; display: block" onMouseLeave="{{paceLeave}}">
+          <sc-for list="{{pace.grid}}" as="gr" hint-placeholder-count="4">
+            <line x1="56" x2="590" y1="{{gr.y}}" y2="{{gr.y}}" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>
+            <text x="48" y="{{gr.ty}}" text-anchor="end" font-size="11" fill="#8A8F98" font-family="JetBrains Mono, monospace">{{gr.label}}</text>
+          </sc-for>
+          <sc-for list="{{pace.xl}}" as="xl" hint-placeholder-count="5">
+            <text x="{{xl.x}}" y="230" text-anchor="middle" font-size="11" fill="#8A8F98" font-family="JetBrains Mono, monospace">{{xl.label}}</text>
+          </sc-for>
+          <line x1="{{pace.todayX}}" x2="{{pace.todayX}}" y1="14" y2="208" stroke="rgba(255,255,255,0.18)" stroke-width="1" stroke-dasharray="2 3"></line>
+          <text x="{{pace.todayX}}" y="10" text-anchor="middle" font-size="10" fill="#A1A1AA">{{t.today}}</text>
+          <path class="fade" d="{{pace.ideal}}" fill="none" stroke="#8A8F98" stroke-width="1.5" stroke-dasharray="5 5"></path>
+          <path class="fade" d="{{pace.forecast}}" fill="none" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round" style="stroke: var(--accent); opacity: .7; animation-delay: .9s"></path>
+          <path class="draw" d="{{pace.actual}}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke: var(--accent)"></path>
+          <text class="fade" x="586" y="{{pace.fy}}" text-anchor="end" font-size="11" fill="#D4D4D8" font-family="JetBrains Mono, monospace" style="animation-delay: 1.1s">{{pace.fLabel}}</text>
+          <circle cx="{{pace.hx}}" cy="{{pace.hy}}" r="4.5" stroke="#16181D" stroke-width="2" style="fill: var(--accent); transition: cx .2s, cy .2s"></circle>
+          <sc-for list="{{pace.hits}}" as="h" hint-placeholder-count="13">
+            <rect x="{{h.x}}" y="14" width="{{h.w}}" height="194" fill="transparent" onMouseEnter="{{h.enter}}"></rect>
+          </sc-for>
+        </svg>
+        <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #A1A1AA">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 16px; height: 2px; border-radius: 2px; background: var(--accent)"></span>{{t.actual}}</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 16px; height: 0; border-top: 2px dashed #8A8F98"></span>{{t.ideal}}</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 16px; height: 0; border-top: 2px dotted var(--accent)"></span>{{t.forecast}}</span>
+        </div>
+      </section>
+
+      <section class="glass in" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: .22s">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 500; color: #A1A1AA">{{t.bva}}</h2>
+        <sc-for list="{{bva}}" as="b" hint-placeholder-count="6">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12px">
+              <span style="color: #D4D4D8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.name}}</span>
+              <span class="num" style="color: #A1A1AA; white-space: nowrap">{{b.spent}} / {{b.limit}} · <span style="color: #FAFAFA">{{b.pct}}%</span></span>
+            </div>
+            <div class="bar" style="height: 8px; border-radius: 4px; background: rgba(255,255,255,0.07); overflow: hidden; width: {{b.trackW}}%">
+              <div class="bar" style="height: 100%; border-radius: 4px; width: {{b.w}}%; background: {{b.color}}"></div>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+    <section class="glass in" style="flex: 3 1 560px; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; animation-delay: .28s">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 500; color: #A1A1AA">{{t.ivs}}</h2>
+        <div style="display: flex; gap: 14px; font-size: 12px; color: #A1A1AA">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--accent)"></span>{{t.incomeL}}</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #8A8F98"></span>{{t.spendL}}</span>
+        </div>
+      </div>
+      <div class="num" style="font-size: 12px; color: #D4D4D8; min-height: 18px">{{ivsRead}}</div>
+      <svg viewBox="0 0 600 220" role="img" aria-label="{{t.ivs}}" style="width: 100%; height: auto; display: block">
+        <sc-for list="{{ivs.grid}}" as="gr" hint-placeholder-count="5">
+          <line x1="56" x2="590" y1="{{gr.y}}" y2="{{gr.y}}" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>
+          <text x="48" y="{{gr.ty}}" text-anchor="end" font-size="11" fill="#8A8F98" font-family="JetBrains Mono, monospace">{{gr.label}}</text>
+        </sc-for>
+        <sc-for list="{{ivs.bars}}" as="br" hint-placeholder-count="6">
+          <g style="opacity: {{br.op}}; transition: opacity .25s">
+            <path class="grow" d="{{br.inc}}" style="fill: var(--accent); animation-delay: {{br.delay}}"></path>
+            <path class="grow" d="{{br.spd}}" fill="#8A8F98" style="animation-delay: {{br.delay}}"></path>
+          </g>
+          <rect x="{{br.hx}}" y="10" width="{{br.hw}}" height="200" fill="transparent" onClick="{{br.pick}}" style="cursor: pointer"></rect>
+        </sc-for>
+      </svg>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-left: 9.33%; width: 89%">
+        <sc-for list="{{ivs.bars}}" as="br" hint-placeholder-count="6">
+          <button class="btn" onClick="{{br.pick}}" aria-pressed="{{br.on}}" style="height: 30px; border: 0; border-radius: 8px; font: inherit; font-size: 12px; background: transparent; color: {{br.fg}}">{{br.label}}</button>
+        </sc-for>
+      </div>
+      <div style="font-size: 11px; color: #8A8F98">{{t.sampleNote}}</div>
+    </section>
+
+    <section class="glass in" style="flex: 2 1 380px; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; animation-delay: .34s">
+      <div>
+        <h2 style="margin: 0; font-size: 13px; font-weight: 500; color: #A1A1AA">{{t.goals}}</h2>
+        <div style="font-size: 12px; color: #8A8F98">{{t.goalsSub}}</div>
+      </div>
+      <sc-for list="{{goals}}" as="g" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06)">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+            <div style="min-width: 0">
+              <div style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</div>
+              <div class="num" style="font-size: 12px; color: #A1A1AA"><span class="{{g.cls}}" style="color: #FAFAFA">{{g.saved}}</span> / {{g.target}}</div>
+            </div>
+            <button class="btn" onClick="{{g.add}}" aria-label="{{g.addLabel}}" style="height: 32px; padding: 0 12px; flex: none; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; background: transparent; color: #FAFAFA; font: inherit; font-size: 12px; white-space: nowrap">+ <span class="num">50</span> ₾</button>
+          </div>
+          <div style="height: 4px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden"><div class="bar" style="height: 100%; border-radius: 999px; background: var(--accent); width: {{g.w}}%"></div></div>
+          <div style="font-size: 12px; color: #8A8F98"><span class="num" style="color: #D4D4D8">{{g.monthly}}</span> {{t.perMonth}} {{g.by}} · <span class="num">{{g.pct}}%</span></div>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <section class="glass in" style="padding: 16px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; animation-delay: .4s">
+    <sc-for list="{{rules}}" as="r" hint-placeholder-count="3">
+      <div style="display: flex; gap: 10px">
+        <span style="width: 6px; height: 6px; border-radius: 50%; flex: none; margin-top: 8px; background: var(--accent)"></span>
+        <div><div style="font-size: 13px; font-weight: 500">{{r.t}}</div><div style="font-size: 12px; color: #A1A1AA">{{r.b}}</div></div>
+      </div>
+    </sc-for>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["obsidian","dusk","wine","sea","moss"],"default":"obsidian"},"$preview":{"width":1440,"height":1520}}'>
+const T = {
+  en: { dashboard:'Dashboard', budgets:'Budgets', income:'Income', setup:'Setup', title:'Budgets', month:'December 2026', sub:'Day 13 of 31 · payday 22 Dec', tIncome:'Income (confirmed)', tBudgeted:'Budgeted', tSpent:'Spent so far', tLeft:'Left to budget', ofIncome:'of income', leftHint:'Income not yet given a job', envelopes:'Category budgets', remLine:(l, p) => `remaining of ${l} · ${p}% used`, carried:'carried over from November', rollover:'Rollover', spent:'spent', avail:'available', onTrack:'On track', watch:'Watch', over:'Over', dec:(n) => `Lower ${n} limit by 10 ₾`, inc:(n) => `Raise ${n} limit by 10 ₾`, pace:'Spending pace, 1–31 December', paceRead:(d, a, i) => `${d} Dec · spent ${a} · even pace ${i}`, actual:'Spent so far', ideal:'Even pace to limit', forecast:'Forecast', fLabel:(v) => `forecast ${v}`, today:'today', bva:'Budget vs actual by category', ivs:'Income vs spending, last 6 months', incomeL:'Income', spendL:'Spending', ivsRead:(m, i, s, n) => `${m} · income ${i} · spending ${s} · net ${n}`, sampleNote:'Jul–Nov: sample data · Dec: month to date', goals:'Goals', goalsSub:'Savings goals (sinking funds)', perMonth:'/ month to reach it by', addGoal:(n) => `Add 50 ₾ to ${n}`, months:['Jul','Aug','Sep','Oct','Nov','Dec'], g:['Emergency fund','Batumi summer trip','New laptop'], by:['Dec 2027','Jul 2027','Mar 2027'], rules:[['Alerts at 85%','You get a heads-up when a category passes 85% of its limit.'],['Rollover','Unspent money rolls into next month only for categories with rollover on.'],['Whole tetri','Every amount is stored in tetri, so nothing is rounded twice.']], themes:['Obsidian','Dusk','Wine','Black Sea','Moss'] },
+  ka: { dashboard:'მთავარი', budgets:'ბიუჯეტი', income:'შემოსავალი', setup:'პარამეტრები', title:'ბიუჯეტი', month:'დეკემბერი 2026', sub:'დღე 13 / 31 · ხელფასი 22 დეკემბერს', tIncome:'შემოსავალი (დადასტურებული)', tBudgeted:'დაგეგმილი', tSpent:'დახარჯული', tLeft:'გაუნაწილებელი (to assign)', ofIncome:'შემოსავლიდან', leftHint:'შემოსავალი, რომელსაც ჯერ დანიშნულება არ აქვს', envelopes:'კატეგორიის ბიუჯეტი (envelope)', remLine:(l, p) => `დარჩენილი, ლიმიტი ${l} · გამოყენებულია ${p}%`, carried:'გადმოტანილია ნოემბრიდან', rollover:'გადატანა', spent:'დახარჯული', avail:'ხელმისაწვდომი', onTrack:'ნორმაშია', watch:'ყურადღება', over:'გადაჭარბება', dec:(n) => `${n}: ლიმიტის შემცირება 10 ₾-ით`, inc:(n) => `${n}: ლიმიტის გაზრდა 10 ₾-ით`, pace:'ხარჯვის ტემპი, 1–31 დეკემბერი', paceRead:(d, a, i) => `${d} დეკ · დახარჯული ${a} · თანაბარი ტემპი ${i}`, actual:'დახარჯული', ideal:'თანაბარი ტემპი ლიმიტამდე', forecast:'პროგნოზი', fLabel:(v) => `პროგნოზი ${v}`, today:'დღეს', bva:'ბიუჯეტი და ფაქტი კატეგორიებით', ivs:'შემოსავალი და ხარჯი, ბოლო 6 თვე', incomeL:'შემოსავალი', spendL:'ხარჯი', ivsRead:(m, i, s, n) => `${m} · შემოსავალი ${i} · ხარჯი ${s} · სხვაობა ${n}`, sampleNote:'ივლ–ნოე: სანიმუშო მონაცემები · დეკ: თვის დასაწყისიდან', goals:'მიზნები', goalsSub:'დაგროვების მიზანი (sinking fund)', perMonth:'თვეში, რომ მიაღწიოთ ვადამდე:', addGoal:(n) => `${n}: 50 ₾-ის დამატება`, months:['ივლ','აგვ','სექ','ოქტ','ნოე','დეკ'], g:['სარეზერვო ფონდი','ზაფხული ბათუმში','ახალი ლეპტოპი'], by:['დეკ 2027','ივლ 2027','მარ 2027'], rules:[['გაფრთხილება 85%-ზე','შეტყობინებას მიიღებთ, როცა კატეგორია ლიმიტის 85%-ს გადააჭარბებს.'],['ნაშთის გადატანა (rollover)','დაუხარჯავი თანხა შემდეგ თვეზე გადადის მხოლოდ იმ კატეგორიებში, სადაც გადატანა ჩართულია.'],['მთელი თეთრები','ყველა თანხა თეთრებში ინახება, ამიტომ არაფერი მრგვალდება ორჯერ.']], themes:['ობსიდიანი','დაისი','ღვინო','შავი ზღვა','ხავსი'] }
+};
+const THEMES = [['obsidian','#E4E4E7'],['dusk','#F2A65A'],['wine','#E7728F'],['sea','#4FC1C9'],['moss','#A8D07A']];
+const CATS = [
+  { id:'groceries', en:'Groceries', ka:'სურსათი', color:'#338ced', limit:60000, spent:38240, carry:4500 },
+  { id:'utilities', en:'Utilities', ka:'კომუნალურები', color:'#e76624', limit:25000, spent:21480, carry:0 },
+  { id:'transport', en:'Transport', ka:'ტრანსპორტი', color:'#00a888', limit:15000, spent:9150, carry:1800 },
+  { id:'dining', en:'Dining', ka:'კვება', color:'#d28e05', limit:30000, spent:27600, carry:0 },
+  { id:'tickets', en:'Tickets & Events', ka:'ბილეთები და გართობა', color:'#e24d8b', limit:20000, spent:8000, carry:0 },
+  { id:'health', en:'Health', ka:'ჯანმრთელობა', color:'#0aac23', limit:15000, spent:3215, carry:2500 }
+];
+const ICON = {
+  groceries:'M5 9h14l-1.4 10.2a1 1 0 01-1 .8H7.4a1 1 0 01-1-.8L5 9zM9 9l3-5 3 5M10 13v3M14 13v3',
+  utilities:'M13 2L5 13.5h6L10 22l8-11.5h-6L13 2z',
+  transport:'M5 17v-5.5L7 6.5h10l2 5V17M3.5 11.5h17M5 17h14M6.5 17v2M17.5 17v2M8 14h.01M16 14h.01',
+  dining:'M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 21V3c-2 1-3 3.5-3 7h3',
+  tickets:'M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4V7zM14.5 7v10',
+  health:'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0112 7.3a4.2 4.2 0 017.5 2.5C19.5 15.4 12 20 12 20zM9 12h2l1-2 1.5 4 1-2h1.5',
+  income:'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14'
+};
+const DAILY = [9840, 6120, 12400, 4380, 7650, 15230, 5210, 8890, 6740, 11300, 4920, 7480, 7525];
+const INCOME_DEC = 380736;
+const HIST = { inc:[352000, 365000, 351200, 398500, 372000, INCOME_DEC], spd:[301500, 287300, 322800, 298100, 341200, 107685] };
+const GOALS = [{ saved:300000, target:600000, months:12 }, { saved:45000, target:120000, months:7 }, { saved:90000, target:250000, months:3 }];
+const DAY = 13, DAYS = 31;
+const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const barPath = (x, y, w, base, r) => { const h = base - y; if (h <= 0) return ''; const rr = Math.min(r, h, w / 2);
+  return `M${x},${base}V${(y + rr).toFixed(1)}Q${x},${y.toFixed(1)} ${x + rr},${y.toFixed(1)}H${x + w - rr}Q${x + w},${y.toFixed(1)} ${x + w},${(y + rr).toFixed(1)}V${base}Z`; };
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { lang:'ka', theme: (p && p.theme) || 'obsidian', limits: CATS.map(c => c.limit), roll: [true, false, true, false, false, false],
+      saved: GOALS.map(g => g.saved), bump: [0, 0, 0], hover: DAY, month: 5, mounted: false };
+    this.timers = [];
+  }
+  componentDidMount() { this.timers.push(setTimeout(() => this.setState({ mounted: true }), 60)); }
+  componentDidUpdate(prev) { if (prev && prev.theme !== this.props.theme && this.props.theme) this.setState({ theme: this.props.theme }); }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  money(minor, signed) { const ka = this.state.lang === 'ka', a = Math.abs(minor);
+    const main = Math.floor(a / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ka ? ' ' : ',');
+    return (minor < 0 ? '−' : signed ? '+' : '') + main + (ka ? ',' : '.') + String(a % 100).padStart(2, '0') + ' ₾'; }
+  whole(minor) { const ka = this.state.lang === 'ka'; return Math.round(minor / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ka ? ' ' : ','); }
+  heroParts(minor) { const ka = this.state.lang === 'ka', a = Math.abs(minor), w = Math.floor(a / 100).toString(), gs = [];
+    for (let i = w.length; i > 0; i -= 3) gs.unshift(w.slice(Math.max(0, i - 3), i));
+    return { pre: minor < 0 ? '−' : '', groups: gs.map((d, i) => ({ d: i && !ka ? ',' + d : d, ml: i && ka ? '0.22em' : '0' })), dec: (ka ? ',' : '.') + String(a % 100).padStart(2, '0'), sym: '₾' }; }
+  renderVals() {
+    const st = this.state, t = T[st.lang], ka = st.lang === 'ka';
+    const limitT = st.limits.reduce((a, b) => a + b, 0), spentT = CATS.reduce((a, c) => a + c.spent, 0);
+    const carriedT = CATS.reduce((a, c, i) => a + (st.roll[i] ? c.carry : 0), 0);
+    const elapsed = DAY / DAYS;
+    const envs = CATS.map((c, i) => {
+      const lim = st.limits[i], carry = st.roll[i] ? c.carry : 0, cap = lim + carry, ratio = cap > 0 ? c.spent / cap : 1, avail = cap - c.spent;
+      const over = ratio > 1, watch = !over && (ratio > elapsed + 0.25 || ratio >= 0.85);
+      const name = c[st.lang];
+      return { name, icon: ICON[c.id], color: c.color, badge: tint(c.color, 0.14),
+        status: over ? t.over : watch ? t.watch : t.onTrack, sColor: over ? '#F28B82' : watch ? '#E8B04B' : '#7FD1A8',
+        spent: this.money(c.spent), limit: this.money(lim), avail: this.money(avail), availColor: avail < 0 ? '#F28B82' : '#FAFAFA',
+        pct: Math.round(ratio * 100), w: st.mounted ? Math.min(100, ratio * 100).toFixed(1) : 0, barColor: over ? '#F28B82' : c.color,
+        rollOn: st.roll[i] ? 'true' : 'false', rollAmt: st.roll[i] && c.carry ? this.money(c.carry, true) : '',
+        rollBorder: st.roll[i] ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.08)', rollBg: st.roll[i] ? 'rgba(255,255,255,0.06)' : 'transparent', rollFg: st.roll[i] ? '#FAFAFA' : '#8A8F98',
+        toggleRoll: () => this.setState(s => ({ roll: s.roll.map((v, j) => j === i ? !v : v) })),
+        dec: () => this.setState(s => ({ limits: s.limits.map((v, j) => j === i ? Math.max(0, v - 1000) : v) })),
+        inc: () => this.setState(s => ({ limits: s.limits.map((v, j) => j === i ? v + 1000 : v) })),
+        decLabel: t.dec(name), incLabel: t.inc(name) };
+    });
+    // pace chart
+    const L = 56, R = 590, TOP = 14, B = 208;
+    const cum = [0]; DAILY.forEach((v, i) => cum.push(cum[i] + v));
+    const forecast = Math.round(cum[DAY] / DAY * DAYS);
+    const yMaxP = Math.ceil(Math.max(forecast, limitT) * 1.08 / 50000) * 50000;
+    const xP = (d) => L + d / DAYS * (R - L), yP = (v) => B - v / yMaxP * (B - TOP);
+    const f1 = (n) => n.toFixed(1);
+    const hd = Math.max(1, Math.min(DAY, st.hover));
+    const pace = {
+      grid: [0, 1, 2, 3].map(k => { const v = yMaxP / 3 * k; return { y: f1(yP(v)), ty: f1(yP(v) + 4), label: this.whole(v) }; }),
+      xl: [1, 8, 15, 22, 31].map(d => ({ x: f1(xP(d)), label: String(d) })),
+      todayX: f1(xP(DAY)),
+      actual: cum.map((v, d) => (d ? 'L' : 'M') + f1(xP(d)) + ',' + f1(yP(v))).join(''),
+      ideal: `M${f1(xP(0))},${f1(yP(0))}L${f1(xP(DAYS))},${f1(yP(limitT))}`,
+      forecast: `M${f1(xP(DAY))},${f1(yP(cum[DAY]))}L${f1(xP(DAYS))},${f1(yP(forecast))}`,
+      fy: f1(Math.max(26, yP(forecast) - 10)), fLabel: t.fLabel(this.money(forecast)),
+      hx: f1(xP(hd)), hy: f1(yP(cum[hd])),
+      hits: DAILY.map((v, i) => ({ x: f1(xP(i + 0.5)), w: f1((R - L) / DAYS), enter: () => this.setState({ hover: i + 1 }) }))
+    };
+    // income vs spending
+    const yMaxI = 400000, BI = 196, TI = 10, yI = (v) => BI - v / yMaxI * (BI - TI), gw = (R - L) / 6;
+    const ivs = {
+      grid: [0, 1, 2, 3, 4].map(k => { const v = 100000 * k; return { y: f1(yI(v)), ty: f1(yI(v) + 4), label: this.whole(v) }; }),
+      bars: t.months.map((m, i) => { const cx = L + gw * (i + 0.5), on = st.month === i;
+        return { label: m, on: on ? 'true' : 'false', fg: on ? '#FAFAFA' : '#8A8F98', op: on ? 1 : 0.45, delay: (0.3 + i * 0.07).toFixed(2) + 's',
+          inc: barPath(cx - 27, yI(HIST.inc[i]), 26, BI, 4), spd: barPath(cx + 1, yI(HIST.spd[i]), 26, BI, 4),
+          hx: f1(cx - gw / 2), hw: f1(gw), pick: () => this.setState({ month: i }) }; })
+    };
+    const mi = st.month;
+    const maxLim = Math.max(...st.limits, 1);
+    return {
+      t, themeClass: 'th-' + st.theme,
+      font: ka ? "'Noto Sans Georgian', 'Inter', system-ui, sans-serif" : "'Inter', 'Noto Sans Georgian', system-ui, sans-serif",
+      langs: [['ka','KA'],['en','EN']].map(([k, l]) => ({ label: l, pick: () => this.setState({ lang: k }), bg: st.lang === k ? '#F4F4F5' : 'transparent', fg: st.lang === k ? '#08090C' : '#A1A1AA' })),
+      themes: THEMES.map(([k, color], i) => ({ name: t.themes[i], color, ring: st.theme === k ? 'rgba(255,255,255,0.7)' : 'transparent', pick: () => this.setState({ theme: k }) })),
+      tiles: [
+        { label: t.tIncome, value: this.money(INCOME_DEC), w: st.mounted ? 100 : 0, color: '#7FD1A8', hint: ka ? 'ხელფასი + ფრილანსი' : 'Salary + freelance' },
+        { label: t.tBudgeted, value: this.money(limitT), w: st.mounted ? Math.min(100, limitT / INCOME_DEC * 100).toFixed(1) : 0, color: 'var(--accent)', hint: Math.round(limitT / INCOME_DEC * 100) + '% ' + t.ofIncome },
+        { label: t.tSpent, value: this.money(spentT), w: st.mounted ? Math.min(100, spentT / INCOME_DEC * 100).toFixed(1) : 0, color: '#8A8F98', hint: Math.round(spentT / INCOME_DEC * 100) + '% ' + t.ofIncome },
+        { label: t.tLeft, value: this.money(INCOME_DEC - limitT), w: st.mounted ? Math.max(0, Math.min(100, (INCOME_DEC - limitT) / INCOME_DEC * 100)).toFixed(1) : 0, color: INCOME_DEC - limitT < 0 ? '#F28B82' : '#E8B04B', hint: t.leftHint }
+      ].map((x, i) => ({ ...x, delay: (0.04 + i * 0.05).toFixed(2) + 's' })),
+      rem: this.heroParts(limitT - spentT), remLine: t.remLine(this.money(limitT), Math.round(spentT / limitT * 100)),
+      carriedTotal: this.money(carriedT, true), envs,
+      pace, paceRead: t.paceRead(hd, this.money(cum[hd]), this.money(Math.round(limitT * hd / DAYS))), paceLeave: () => this.setState({ hover: DAY }),
+      bva: CATS.map((c, i) => { const lim = st.limits[i], r = lim ? c.spent / lim : 1;
+        return { name: c[st.lang], spent: this.whole(c.spent), limit: this.whole(lim), pct: Math.round(r * 100), color: r > 1 ? '#F28B82' : c.color,
+          trackW: st.mounted ? (lim / maxLim * 100).toFixed(1) : 0, w: Math.min(100, r * 100).toFixed(1) }; }),
+      ivs, ivsRead: t.ivsRead(t.months[mi] + ' 2026', this.money(HIST.inc[mi]), this.money(HIST.spd[mi]), this.money(HIST.inc[mi] - HIST.spd[mi], true)),
+      goals: GOALS.map((g, i) => { const saved = st.saved[i], left = Math.max(0, g.target - saved);
+        return { name: t.g[i], by: t.by[i], saved: this.money(saved), target: this.money(g.target), w: st.mounted ? Math.min(100, saved / g.target * 100).toFixed(1) : 0,
+          pct: Math.round(saved / g.target * 100), monthly: this.money(Math.ceil(left / g.months)), cls: st.bump[i] ? 'b' + (st.bump[i] % 2) : '',
+          addLabel: t.addGoal(t.g[i]), add: () => this.setState(s => ({ saved: s.saved.map((v, j) => j === i ? Math.min(GOALS[j].target, v + 5000) : v), bump: s.bump.map((v, j) => j === i ? v + 1 : v) })) }; }),
+      rules: t.rules.map(([a, b]) => ({ t: a, b }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[{"date":"2026-12-10T00:00:00.000Z","currencies":[
+{"code":"USD","quantity":1,"rateFormated":"2.7012","diffFormated":"0.0010","rate":2.7012,"name":"US Dollar","diff":0.001,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"EUR","quantity":1,"rateFormated":"2.9001","diffFormated":"0.0010","rate":2.9001,"name":"Euro","diff":0.001,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"AED","quantity":10,"rateFormated":"7.0449","diffFormated":"0.0011","rate":7.0449,"name":"Dirham","diff":-0.0011,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"JPY","quantity":100,"rateFormated":"1.6050","diffFormated":"0.0013","rate":1.605,"name":"Yen","diff":-0.0013,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"AMD","quantity":1000,"rateFormated":"7.1978","diffFormated":"0.0089","rate":7.1978,"name":"Dram","diff":-0.0089,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"XTA","quantity":10000,"rateFormated":"0.0150","diffFormated":"0.0000","rate":0.015,"name":"Tie up","diff":0,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"XTB","quantity":10000,"rateFormated":"0.0250","diffFormated":"0.0000","rate":0.025,"name":"Tie down","diff":0,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"XTZ","quantity":1000,"rateFormated":"0.0005","diffFormated":"0.0000","rate":0.0005,"name":"Rounds to zero","diff":0,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"bad","quantity":1,"rateFormated":"1.0000","diffFormated":"0.0000","rate":1.0,"name":"Bad code","diff":0,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"},
+{"code":"XQZ","quantity":0,"rateFormated":"1.0000","diffFormated":"0.0000","rate":1.0,"name":"Zero quantity","diff":0,"date":"2026-12-09T17:00:00.000Z","validFromDate":"2026-12-10T00:00:00.000Z"}
+]}]

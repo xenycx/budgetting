@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-13T15:07:01.774Z",
+        "reason": "project spec: PLAN.md and the task brief mandate Noto Sans Georgian / Inter / JetBrains Mono to match the approved canvas"
+      }
+    ]
+  }
+}

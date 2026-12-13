@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build plan — Go + Gin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#09090B}
+a{color:#A1A1AA}a:hover{color:#FAFAFA}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.glass{background:rgba(24,24,27,.75);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:16px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.in{animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}
+.ph{cursor:pointer;transition:background .2s,border-color .2s,transform .15s}.ph:hover{transform:translateY(-2px)}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid rgba(255,255,255,.08);border-radius:12px}
+.t th,.t td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left;vertical-align:top}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #09090B; color: #FAFAFA; font-family: 'Inter', system-ui, sans-serif; line-height: 1.5">
+<main style="max-width: 1280px; margin: 0 auto; padding: 48px 32px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+
+  <div class="in" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px">
+    <div style="max-width: 720px">
+      <div class="num" style="font-size: 12px; color: #A1A1AA; letter-spacing: .08em">BUILD PLAN</div>
+      <h1 style="margin: 6px 0 8px; font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3">Budgetting on Go + Gin</h1>
+      <p style="margin: 0; font-size: 15px; color: #A1A1AA">One Go binary: Gin serves the JSON API, the Google OAuth flow, the Calendar webhook and the embedded web app. PostgreSQL holds everything. Six phases, at most 10 agents, never more than 4 at once. The full spec lives in PLAN.md in the repo; this board summarises it.</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; max-width: 460px; justify-content: flex-end">
+      <sc-for list="{{stack}}" as="s" hint-placeholder-count="9">
+        <span class="num" style="font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.1); color: #D4D4D8">{{s}}</span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px">
+    <sc-for list="{{phases}}" as="p" hint-placeholder-count="6">
+      <button class="ph glass in" onClick="{{p.pick}}" style="text-align: left; font: inherit; color: #FAFAFA; padding: 16px; display: flex; flex-direction: column; gap: 10px; animation-delay: {{p.delay}}; border-color: {{p.border}}; background: {{p.bg}}">
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%">
+          <span class="num" style="font-size: 12px; color: #A1A1AA">PHASE {{p.n}}</span>
+          <span class="num" style="font-size: 11px; color: {{p.color}}">{{p.agentsLabel}}</span>
+        </div>
+        <span style="font-size: 15px; font-weight: 600; line-height: 1.4">{{p.name}}</span>
+        <div style="display: flex; gap: 4px; flex-wrap: wrap">
+          <sc-for list="{{p.agents}}" as="a" hint-placeholder-count="2"><span class="num" style="font-size: 10px; padding: 1px 6px; border-radius: 5px; background: rgba(255,255,255,0.06); color: {{p.color}}">{{a}}</span></sc-for>
+        </div>
+      </button>
+    </sc-for>
+  </div>
+
+  <section class="glass" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 32px">
+    <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+      <span class="num" style="font-size: 12px; color: {{cur.color}}">PHASE {{cur.n}} · {{cur.agentsLabel}}</span>
+      <h2 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 1.4">{{cur.name}}</h2>
+      <p style="margin: 0; font-size: 14px; color: #A1A1AA">{{cur.goal}}</p>
+      <div style="margin-top: 8px; font-size: 12px; color: #A1A1AA">Done when</div>
+      <p style="margin: 0; font-size: 14px; color: #D4D4D8">{{cur.done}}</p>
+    </div>
+    <div style="flex: 2 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{cur.work}}" as="w" hint-placeholder-count="4">
+        <div style="display: flex; gap: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; background: rgba(255,255,255,0.02)">
+          <span class="num" style="flex: none; width: 34px; font-size: 12px; color: {{cur.color}}">{{w.who}}</span>
+          <div style="min-width: 0">
+            <div style="font-size: 14px; font-weight: 500">{{w.title}}</div>
+            <div style="font-size: 13px; color: #A1A1AA">{{w.body}}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px">
+    <section class="glass" style="flex: 1 1 340px; min-width: 0; padding: 24px">
+      <h2 style="margin: 0 0 14px; font-size: 14px; font-weight: 500; color: #A1A1AA">Repository layout</h2>
+      <pre class="num" style="margin: 0; font-size: 12px; line-height: 1.75; color: #D4D4D8; white-space: pre; overflow-x: auto">cmd/server/main.go        boot, DI, graceful stop
+internal/
+  config/                 env → typed config
+  db/  migrations/ queries/  sqlc + golang-migrate
+  money/                  int64 minor units, FX micros
+  crypto/                 AES-256-GCM secrets
+  auth/                   Google OAuth, sessions, RBAC
+  setup/                  /setup gate + wizard
+  ledger/                 transactions, budgets, S2S
+  income/                 rules, scheduler, payday
+  fx/                     NBG client + daily cache
+  calendar/               Calendar v3, sync, webhook
+  agent/                  LLM adapter, tools, staging
+  httpapi/                Gin routers + middleware
+web/                      Vite + React + Motion
+  dist/ → go:embed        served by Gin
+deploy/  docker-compose.yml  Caddyfile  .env.example</pre>
+    </section>
+
+    <section class="glass" style="flex: 1 1 340px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #A1A1AA">Rules every agent follows</h2>
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+        <div style="display: flex; gap: 12px">
+          <span style="flex: none; width: 6px; height: 6px; border-radius: 50%; margin-top: 8px; background: {{r.c}}"></span>
+          <div><div style="font-size: 14px; font-weight: 500">{{r.title}}</div><div style="font-size: 13px; color: #A1A1AA">{{r.body}}</div></div>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <section class="glass" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; font-size: 14px; font-weight: 500; color: #A1A1AA">Design system the web app ships</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="5">
+        <div style="border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden">
+          <div style="height: 64px; position: relative; background: {{th.preview}}"><span style="position: absolute; left: 12px; bottom: 12px; width: 56px; height: 3px; border-radius: 3px; background: {{th.accent}}"></span></div>
+          <div style="padding: 10px 12px"><div style="font-size: 13px; font-weight: 500">{{th.name}}</div><div class="num" style="font-size: 11px; color: #A1A1AA">{{th.accent}}</div></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+      <span style="font-size: 12px; color: #A1A1AA">Category palette, same in every theme</span>
+      <sc-for list="{{palette}}" as="c" hint-placeholder-count="6"><span style="display: flex; align-items: center; gap: 6px; font-size: 12px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.hex}}"></span>{{c.name}} <span class="num" style="color: #8A8F98">{{c.hex}}</span></span></sc-for>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; font-size: 13px">
+      <sc-for list="{{kit}}" as="k" hint-placeholder-count="6">
+        <div style="padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06)"><div style="font-weight: 500">{{k.title}}</div><div style="color: #A1A1AA">{{k.body}}</div></div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section class="glass" style="padding: 24px">
+    <h2 style="margin: 0 0 14px; font-size: 14px; font-weight: 500; color: #A1A1AA">Gin routes</h2>
+    <div style="overflow-x: auto">
+      <table class="t" style="width: 100%; min-width: 760px; font-size: 13px">
+        <thead><tr>
+          <th scope="col" style="width: 10%; color: #A1A1AA; font-weight: 500">Method</th>
+          <th scope="col" style="width: 36%; color: #A1A1AA; font-weight: 500">Path</th>
+          <th scope="col" style="width: 14%; color: #A1A1AA; font-weight: 500">Role</th>
+          <th scope="col" style="width: 40%; color: #A1A1AA; font-weight: 500">Does</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="num" style="color: #7FD1A8">GET</td><th scope="row" class="num" style="font-weight: 400">/api/setup/status</th><td>public</td><td style="color: #A1A1AA">No admin row yet → the web app redirects to /setup</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST</td><th scope="row" class="num" style="font-weight: 400">/api/setup/credentials</th><td>setup only</td><td style="color: #A1A1AA">Verifies Google client + AI key, stores them encrypted</td></tr>
+          <tr><td class="num" style="color: #7FD1A8">GET</td><th scope="row" class="num" style="font-weight: 400">/auth/google/login · /callback</th><td>public</td><td style="color: #A1A1AA">OAuth with calendar.events scope; first user becomes ADMIN</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST</td><th scope="row" class="num" style="font-weight: 400">/api/members</th><td>admin</td><td style="color: #A1A1AA">Whitelists a Google email as MEMBER</td></tr>
+          <tr><td class="num" style="color: #7FD1A8">GET</td><th scope="row" class="num" style="font-weight: 400">/api/dashboard?cur=GEL</th><td>member</td><td style="color: #A1A1AA">Safe-to-Spend, budget progress, recent, next 14 days</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST · PATCH · DELETE</td><th scope="row" class="num" style="font-weight: 400">/api/transactions[/:id]</th><td>member</td><td style="color: #A1A1AA">Ledger writes; DELETE is soft, undoable</td></tr>
+          <tr><td class="num" style="color: #E8B04B">GET · POST</td><th scope="row" class="num" style="font-weight: 400">/api/income/rules · /occurrences/:id/confirm</th><td>member</td><td style="color: #A1A1AA">Static schedules and 1-click payday confirm</td></tr>
+          <tr><td class="num" style="color: #E8B04B">GET · PUT</td><th scope="row" class="num" style="font-weight: 400">/api/preferences</th><td>member</td><td style="color: #A1A1AA">Theme, hero chart metric and type, widgets, locale</td></tr>
+          <tr><td class="num" style="color: #E8B04B">GET · PUT</td><th scope="row" class="num" style="font-weight: 400">/api/envelopes?period=</th><td>member</td><td style="color: #A1A1AA">Category limits and rollover per month</td></tr>
+          <tr><td class="num" style="color: #7FD1A8">GET</td><th scope="row" class="num" style="font-weight: 400">/api/reports/pace · /budget-vs-actual · /cashflow</th><td>member</td><td style="color: #A1A1AA">Chart data for dashboard and Budgets</td></tr>
+          <tr><td class="num" style="color: #E8B04B">GET · POST</td><th scope="row" class="num" style="font-weight: 400">/api/goals · /goals/:id/contributions</th><td>member</td><td style="color: #A1A1AA">Savings goals and contributions</td></tr>
+          <tr><td class="num" style="color: #7FD1A8">GET</td><th scope="row" class="num" style="font-weight: 400">/api/fx/rates</th><td>member</td><td style="color: #A1A1AA">Today's NBG rates from the daily cache</td></tr>
+          <tr><td class="num" style="color: #E8B04B">ALL</td><th scope="row" class="num" style="font-weight: 400">/api/calendar/events[/:id]</th><td>member</td><td style="color: #A1A1AA">Calendar v3 proxy, linked to expenses</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST</td><th scope="row" class="num" style="font-weight: 400">/api/calendar/webhook</th><td>Google</td><td style="color: #A1A1AA">Push channel → incremental sync with syncToken</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST</td><th scope="row" class="num" style="font-weight: 400">/api/agent/messages</th><td>member</td><td style="color: #A1A1AA">Text + image in, SSE stream out; mutating tools only stage</td></tr>
+          <tr><td class="num" style="color: #E8B04B">POST</td><th scope="row" class="num" style="font-weight: 400">/api/agent/actions/:id/confirm · /undo</th><td>member</td><td style="color: #A1A1AA">Runs a staged action; undo within 5 s reverses it</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2560}}'>
+const PH = [
+  { n:0, name:'Foundations', color:'#A1A1AA', agents:['A1'], goal:'One agent lays the ground every other agent builds on, so parallel work later never fights over layout or conventions.', done:'docker compose up starts Postgres + an empty Gin server answering /healthz; CI runs go vet, tests and the web build.',
+    work:[ { who:'A1', title:'Repo + Gin skeleton', body:'go.mod, cmd/server, config from env, slog logging, request IDs, graceful shutdown, /healthz.' },
+           { who:'A1', title:'Money package', body:'type Minor int64; FX rates as int64 micros; round half-even; JSON never carries floats.' },
+           { who:'A1', title:'Compose + migrations', body:'postgres:16, golang-migrate on boot, sqlc config, Makefile, .env.example.' } ] },
+  { n:1, name:'Data + security', color:'#8FB8DE', agents:['A1','A2'], goal:'Schema and the security spine land before any feature, so every API is written against final tables and middleware.', done:'Migrations apply cleanly; seed loads 6 categories in ka/en; encrypted settings round-trip; RBAC middleware has tests.',
+    work:[ { who:'A1', title:'PostgreSQL schema', body:'users, member_whitelist, app_settings, categories + category_i18n, transactions, bills, envelopes, goals, income_rules, income_occurrences, fx_rates, calendar_links, pending_actions, audit_log, user_preferences.' },
+           { who:'A1', title:'Seed', body:'Groceries/სურსათი, Utilities/კომუნალურები, Transport/ტრანსპორტი, Dining/კვება, Tickets & Events/ბილეთები და გართობა, Health/ჯანმრთელობა.' },
+           { who:'A2', title:'Secrets at rest', body:'AES-256-GCM with APP_ENCRYPTION_KEY; Google secret, refresh tokens and AI key never stored plain.' },
+           { who:'A2', title:'Sessions, RBAC, setup gate', body:'Secure cookie sessions, CSRF, ADMIN/MEMBER middleware, redirect to /setup while no admin exists.' } ] },
+  { n:2, name:'Core APIs', color:'#7FD1A8', agents:['A3','A4','A5','A6'], goal:'Four agents in parallel, each owning one package and its routes; they meet only through the schema and the money package.', done:'Each package has handler + service tests; the dashboard endpoint returns real Safe-to-Spend from seeded data.',
+    work:[ { who:'A3', title:'Auth + setup wizard', body:'Per-field credential checks, Google OAuth (calendar.events), /login states (not invited, no admin), first sign-in = ADMIN, whitelist, user preferences.' },
+           { who:'A4', title:'Ledger + Safe-to-Spend', body:'Transactions with scope (personal/household) and soft delete; envelopes with rollover; S2S = confirmed funds − bills due before next payday.' },
+           { who:'A5', title:'Income engine', body:'Monthly / bi-weekly rules, occurrences on a cron, auto or 1-click confirm, ad-hoc income; savings goals and contributions.' },
+           { who:'A6', title:'NBG FX + reports', body:'Daily NBG rates (rate ÷ quantity, micros), stamped on each transaction; pace, forecast, budget vs actual and cash-flow endpoints.' } ] },
+  { n:3, name:'Calendar + AI agent', color:'#D4A373', agents:['A7','A8'], goal:'The two integrations, built against the finished ledger, with staging as the only path to mutation.', done:'A photographed TKT.ge ticket stages one expense and one linked event; nothing is written until confirm; undo reverses both.',
+    work:[ { who:'A7', title:'Google Calendar two-way', body:'Events CRUD, push channel webhook, syncToken incremental sync, calendar_links row ties event ↔ expense.' },
+           { who:'A8', title:'Agent runtime', body:'Provider adapter (vision + tools), SSE streaming, 8 tools: create/update/deleteTransaction, queryBudgetSummary, list/create/update/deleteCalendarEvent.' },
+           { who:'A8', title:'Staged actions', body:'Mutating tools insert pending_actions with exact params; /confirm runs them in one DB tx; inverse op kept for 5 s undo.' },
+           { who:'A8', title:'Vision extraction', body:'Strict JSON schema { amount, currency, merchant, category, transactionDate, isEventTicket, eventTitle, … } validated before staging.' } ] },
+  { n:4, name:'Web app', color:'#F28B82', agents:['A9','A10'], goal:'The canvas prototypes become the real React app, embedded into the Go binary with go:embed.', done:'Every screen on this canvas works against the live API in ka and en, with Georgian text unclipped at line-height 1.5.',
+    work:[ { who:'A9', title:'Design system + dashboard', body:'Tokens, 5 themes as CSS variables, SVG chart kit (hero, pace, budget bar, trends, goals), dashboard, Customize panel, Add Entry + undo.' },
+           { who:'A10', title:'Login, setup, budgets, income, agent', body:'/login states, setup wizard, envelopes + goals screen, income engine UI, agent drawer + ⌘K with confirmation cards.' } ] },
+  { n:5, name:'Harden + ship', color:'#6FCDC1', agents:['A2','A4','A9'], goal:'Three agents return for tests, review and the VPS release.', done:'Integration tests pass on testcontainers; Playwright covers setup → ticket → undo; image runs behind Caddy with TLS and nightly pg_dump.',
+    work:[ { who:'A4', title:'Integration tests', body:'testcontainers-go Postgres; money and S2S property tests; NBG and Google mocked.' },
+           { who:'A2', title:'Security review', body:'OAuth state, CSRF, secret handling, prompt-injection limits on tool calls, audit_log coverage.' },
+           { who:'A9', title:'Deploy', body:'Multi-stage Dockerfile (node → go → distroless), compose with Caddy, backups, runbook.' } ] }
+];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 2 }; }
+  renderVals() {
+    const sel = this.state.sel;
+    const phases = PH.map((p, i) => ({ ...p, agentsLabel: p.agents.length + (p.agents.length > 1 ? ' agents' : ' agent'), delay: (i * 0.06) + 's',
+      pick: () => this.setState({ sel: i }), border: i === sel ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.08)', bg: i === sel ? 'rgba(39,39,42,0.85)' : 'rgba(24,24,27,0.75)' }));
+    return {
+      phases, cur: phases[sel],
+      themes: [['Obsidian','#E4E4E7','rgba(255,255,255,0.12)','#101115'],['Tbilisi Dusk','#F2A65A','rgba(242,166,90,0.35)','#1A1412'],['Kakheti Wine','#E7728F','rgba(200,60,90,0.4)','#1A1013'],['Black Sea','#4FC1C9','rgba(60,170,180,0.35)','#0E1618'],['Mtatsminda Moss','#A8D07A','rgba(140,190,90,0.32)','#121610']].map(([name, accent, g, bg]) => ({ name, accent, preview: `radial-gradient(120% 120% at 0% 0%, ${g}, transparent), ${bg}` })),
+      palette: [['Groceries','#338ced'],['Utilities','#e76624'],['Transport','#00a888'],['Dining','#d28e05'],['Tickets','#e24d8b'],['Health','#0aac23']].map(([name, hex]) => ({ name, hex })),
+      kit: [
+        { title:'Surfaces', body:'#08090C canvas, theme glow, glass rgba(22,24,29,.65) + blur 24px, 14px radius, 1px top highlight.' },
+        { title:'Type', body:'Noto Sans Georgian / Inter by locale, JetBrains Mono tabular figures, line-height 1.5.' },
+        { title:'Hero chart', body:'Daily spend or pace vs budget, as area, line or bars; hover readout; user picks in Customize.' },
+        { title:'Budget charts', body:'Segmented budget bar, pace + forecast, budget vs actual, income vs spending, goal rings.' },
+        { title:'Motion', body:'cubic-bezier(.2,.7,.2,1); counters 1.1 s, draw-in 1.2 s, drawers .45 s, 5 s undo.' },
+        { title:'Customize', body:'Theme, chart metric and type, widget visibility, saved in user_preferences.' }
+      ],
+      stack: ['Go 1.23','Gin','pgx + sqlc','PostgreSQL 16','golang-migrate','x/oauth2','calendar/v3','robfig/cron','React + Vite','Motion','Docker + Caddy'],
+      rules: [
+        { c:'#7FD1A8', title:'Money is int64 minor units', body:'Tetri and cents only. FX rates as micros. No float64 anywhere near a balance.' },
+        { c:'#E8B04B', title:'AI never writes directly', body:'Mutating tools stage a pending action with exact parameters; the user confirms or undoes within 5 s.' },
+        { c:'#8FB8DE', title:'One package, one owner', body:'Parallel agents own disjoint folders under internal/ and meet only through the schema and money types.' },
+        { c:'#D4A373', title:'Secrets encrypted at rest', body:'Google secret, refresh tokens and the AI key are sealed with AES-GCM; logs redact them.' },
+        { c:'#F28B82', title:'Every phase ends green', body:'go test ./..., the web build and migrations pass before the next phase starts.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

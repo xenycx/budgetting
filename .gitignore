@@ -1,0 +1,11 @@
+.env
+*.local
+/bin/
+/tmp/
+web/node_modules/
+web/dist/*
+!web/dist/.keep
+/backups/
+coverage.out
+/web/test-results/
+/web/playwright-report/

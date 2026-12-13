@@ -1,0 +1,194 @@
+/* Design tokens — PLAN.md §6. Owner: A9. Primitive styles live in ./ui.css, chart styles in ../charts/charts.css. */
+@import './ui.css';
+@import '../charts/charts.css';
+
+:root {
+  color-scheme: dark;
+
+  /* canvas + text */
+  --bg: #08090C;
+  --text: #FAFAFA;
+  --text-2: #D4D4D8;
+  --muted: #A1A1AA;
+  --dim: #8A8F98;
+
+  /* lines */
+  --border: rgba(255, 255, 255, .08);
+  --border-strong: rgba(255, 255, 255, .12);
+  --border-focus: rgba(255, 255, 255, .32);
+  --divider: rgba(255, 255, 255, .06);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, .06);
+
+  /* fills */
+  --fill-hover: rgba(255, 255, 255, .08);
+  --fill-active: rgba(255, 255, 255, .10);
+  --fill-subtle: rgba(255, 255, 255, .04);
+  --fill-track: rgba(255, 255, 255, .06);
+  --fill-inset: rgba(0, 0, 0, .25);
+  --fill-inset-2: rgba(0, 0, 0, .28);
+
+  /* radii */
+  --radius: 14px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* overlays (modal, toast, drawers) */
+  --overlay: rgba(22, 24, 29, .92);
+  --overlay-2: rgba(16, 17, 21, .88);
+  --scrim: rgba(0, 0, 0, .6);
+  --scrim-drawer: rgba(0, 0, 0, .45);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, .5);
+  --blur: blur(24px) saturate(140%);
+
+  --btn-primary-bg: #F4F4F5;
+  --btn-primary-bg-hover: #FFFFFF;
+  --btn-primary-fg: #08090C;
+
+  /* status inks — always paired with a label or icon */
+  --good: #7FD1A8;
+  --warn: #E8B04B;
+  --over: #F28B82;
+
+  /* category palette (fixed across themes) */
+  --cat-groceries: #338ced;
+  --cat-utilities: #e76624;
+  --cat-transport: #00a888;
+  --cat-dining: #d28e05;
+  --cat-tickets: #e24d8b;
+  --cat-health: #0aac23;
+
+  /* motion (§6.6) */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --ease-drawer: cubic-bezier(.2, .8, .2, 1);
+  --ease-out-quart: cubic-bezier(.25, 1, .5, 1);
+  --dur-fade-up: .7s;
+  --dur-stagger: .06s;
+  --dur-bar: 1.1s;
+  --dur-draw: 1.2s;
+  --dur-drawer: .45s;
+  --dur-pop: .3s;
+  --dur-undo: 5s;
+
+  --font-en: 'Inter', 'Noto Sans Georgian', system-ui, sans-serif;
+  --font-ka: 'Noto Sans Georgian', 'Inter', system-ui, sans-serif;
+  --font-ui: var(--font-ka);
+  --font-latin: 'Inter', 'Noto Sans Georgian', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* default theme */
+  --accent: #E4E4E7;
+  --glow: rgba(255, 255, 255, .05);
+  --surf: rgba(22, 24, 29, .65);
+}
+
+html[lang='en'] { --font-ui: var(--font-en); }
+
+.th-obsidian { --accent: #E4E4E7; --glow: rgba(255, 255, 255, .05); --surf: rgba(22, 24, 29, .65); }
+.th-dusk     { --accent: #F2A65A; --glow: rgba(242, 166, 90, .14); --surf: rgba(30, 23, 20, .62); }
+.th-wine     { --accent: #E7728F; --glow: rgba(200, 60, 90, .16);  --surf: rgba(30, 19, 23, .62); }
+.th-sea      { --accent: #4FC1C9; --glow: rgba(60, 170, 180, .14); --surf: rgba(16, 25, 28, .62); }
+.th-moss     { --accent: #A8D07A; --glow: rgba(140, 190, 90, .13); --surf: rgba(21, 26, 19, .62); }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ka);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[lang='en'] body { font-family: var(--font-en); }
+
+h1, h2, h3, h4 { line-height: 1.5; letter-spacing: -0.01em; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+.app-bg {
+  min-height: 100%;
+  background: radial-gradient(ellipse 80% 50% at 50% -20%, var(--glow), transparent), var(--bg);
+  transition: background .6s;
+}
+
+.glass {
+  background: var(--surf);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--specular);
+}
+
+/* Opaque-ish surface for overlays (modal, toast, drawers, menus). */
+.glass-overlay {
+  background: var(--overlay);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: var(--radius);
+  box-shadow: var(--specular), var(--shadow-pop);
+}
+
+/* Card glow used by the Safe-to-Spend hero. */
+.glow-card { background-image: radial-gradient(120% 90% at 0% 0%, var(--glow), transparent); }
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.latin { font-family: var(--font-latin); }
+.muted { color: var(--muted); }
+.dim { color: var(--dim); }
+
+a { color: var(--muted); }
+a:hover { color: var(--text); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+
+/* ── Motion (§6.6) ───────────────────────────────────────────────────── */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop    { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes rowIn  { from { opacity: 0; transform: translateY(-10px); background: rgba(255, 255, 255, .07); } to { opacity: 1; transform: none; background: rgba(255, 255, 255, 0); } }
+@keyframes drain  { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes draw   { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes growY  { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes growX  { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes bump   { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes dot    { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes spin   { to { transform: rotate(360deg); } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Card entrance: add .in and set --i (0,1,2…) for the .06s stagger. */
+.in { animation: fadeUp var(--dur-fade-up) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--dur-stagger)); }
+.fade-in { animation: fade .25s ease both; }
+.pop-in { animation: pop var(--dur-pop) var(--ease) both; }
+.row-in { animation: rowIn .8s ease both; }
+.bump { display: inline-block; animation: bump .45s ease; }
+.bar-anim { transition: width var(--dur-bar) var(--ease), background-color .3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

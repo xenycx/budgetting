@@ -1,0 +1,23 @@
+// Dictionary assembly. Add strings in ./ns/<namespace>.ts (one owner per file), not here.
+import { agent } from './ns/agent'
+import { budgets } from './ns/budgets'
+import { core } from './ns/core'
+import { dashboard } from './ns/dashboard'
+import { income } from './ns/income'
+import { login } from './ns/login'
+import { setup } from './ns/setup'
+import { shell } from './ns/shell'
+import type { Widen } from './define'
+
+export const ka = {
+  ...core.ka,
+  shell: shell.ka,
+  dashboard: dashboard.ka,
+  budgets: budgets.ka,
+  income: income.ka,
+  login: login.ka,
+  setup: setup.ka,
+  agent: agent.ka,
+}
+
+export type Dict = Widen<typeof ka>

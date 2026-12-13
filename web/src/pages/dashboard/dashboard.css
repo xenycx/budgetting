@@ -1,0 +1,102 @@
+/* Dashboard page — layout per design/canvas/Main.dc.html; fits 1440×900 without page scroll. */
+.dash-toolbar__left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
+.dash-toolbar__right { display: flex; align-items: center; gap: 8px; }
+.dash-month { display: flex; align-items: center; gap: 2px; }
+.dash-month__label { margin: 0; min-width: 150px; text-align: center; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.dash-asof { font-size: 12px; color: var(--dim); max-width: 340px; }
+
+.dash-grid { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.dash-rowset { display: flex; flex-wrap: wrap; gap: 14px; min-width: 0; }
+
+.dash-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* hero */
+.dash-hero { flex: 2 1 560px; min-width: 0; }
+.dash-hero__body { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+.dash-hero__figure { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.dash-hero__perday { font-size: 13px; color: var(--muted); }
+.dash-hero__chart { flex: 1 1 260px; min-width: 0; }
+.dash-fundsbar { display: flex; height: 6px; gap: 2px; margin-top: 2px; border-radius: 999px; overflow: hidden; background: var(--fill-track); }
+.dash-fundsbar > div { border-radius: 999px; }
+.dash-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; font-size: 12px; color: var(--muted); }
+.dash-breakdown dd { margin: 0; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-breakdown dd .money { font-size: 14px; }
+.dash-rates { font-size: 11px; color: var(--dim); }
+
+/* budget */
+.dash-budget { flex: 1 1 340px; min-width: 0; }
+.dash-budget__figure { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.dash-cats { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.dash-cats li { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.dash-cats__top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.dash-cats__name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-cats__pct { display: inline-flex; align-items: center; gap: 4px; }
+.dash-cats__track { height: 3px; border-radius: 999px; background: var(--fill-track); overflow: hidden; }
+.dash-cats__track > div { height: 100%; border-radius: 999px; }
+
+/* lists */
+.dash-recent { flex: 3 1 560px; min-width: 0; }
+.dash-upcoming { flex: 2 1 340px; min-width: 0; }
+.dash-recent, .dash-upcoming { gap: 0; }
+.dash-list__head { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 8px; }
+.dash-list { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; }
+.dash-row { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px; border-radius: 10px; }
+.dash-row__text { flex: 1; min-width: 0; }
+.dash-row__title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-row__sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-row__amt { flex: none; text-align: right; font-size: 14px; white-space: nowrap; }
+.dash-row__orig { font-size: 11px; color: var(--dim); }
+.dash-date {
+  width: 38px; flex: none; text-align: center; border-radius: 9px; padding: 2px 0;
+  background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px var(--border);
+}
+.dash-date__m { font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.dash-date__d { font-size: 14px; line-height: 1.3; }
+
+/* Add Entry form */
+.dash-form { display: flex; flex-direction: column; gap: 16px; }
+.dash-form__row { display: flex; gap: 12px; flex-wrap: wrap; }
+.dash-form__grow { flex: 1 1 200px; }
+.dash-form__date { flex: 0 1 170px; min-width: 150px; }
+.dash-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Customize drawer */
+.cust-group { display: flex; flex-direction: column; gap: 10px; }
+.cust-label { margin: 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+.cust-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cust-theme {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; text-align: left; cursor: pointer;
+  border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, .02); color: var(--text); font-size: 12px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.cust-theme:hover { border-color: rgba(255, 255, 255, .2); }
+.cust-theme[aria-checked='true'] { border-color: rgba(255, 255, 255, .4); box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
+.cust-theme__preview { position: relative; height: 40px; border-radius: 8px; overflow: hidden; }
+.cust-theme__line { position: absolute; left: 10px; bottom: 10px; width: 40px; height: 3px; border-radius: 3px; }
+.cust-theme__dot { position: absolute; right: 10px; top: 10px; width: 8px; height: 8px; border-radius: 50%; }
+.cust-note { margin: auto 0 0; font-size: 12px; color: var(--dim); }
+
+/* Desktop: the lists row takes the remaining height; lists scroll inside their cards, never the page. */
+@media (min-width: 1100px) and (min-height: 760px) {
+  .shell:has(.dash-main) { height: 100vh; height: 100dvh; overflow: hidden; }
+  .dash-main { min-height: 0; overflow: hidden; }
+  .dash-main > .dash-grid { flex: 1; min-height: 0; }
+  .dash-rowset--lists { flex: 1; min-height: 0; flex-wrap: nowrap; }
+  .dash-rowset--lists > section { min-height: 0; display: flex; flex-direction: column; }
+}
+
+@media (max-width: 640px) {
+  .dash-toolbar__left { gap: 10px; }
+  .dash-month__label { min-width: 130px; }
+  .dash-toolbar__right { width: 100%; }
+  .dash-toolbar__right > * { flex: 1; }
+  .dash-hero__chart { flex-basis: 100%; }
+  .dash-breakdown { grid-template-columns: 1fr; gap: 6px; }
+  .dash-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .dash-breakdown dt { flex: 1; min-width: 0; }
+  .dash-breakdown dd { flex: none; overflow: visible; }
+  .dash-form__date { flex: 1 1 100%; }
+  .ui-modal.dash-entry { padding: 18px 16px; gap: 14px; max-height: calc(100dvh - 24px); }
+  .dash-form { gap: 12px; }
+  .dash-form__row { gap: 12px; }
+}

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>Income engine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+Georgian:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#09090B}
+a{color:#A1A1AA}a:hover{color:#FAFAFA}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.glass{background:rgba(24,24,27,.75);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:16px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:0;transform:translateY(-8px);background:rgba(127,209,168,.12)}to{opacity:1;transform:none;background:rgba(255,255,255,.02)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(127,209,168,.35)}100%{box-shadow:0 0 0 14px rgba(127,209,168,0)}}
+.in{animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}.rowIn{animation:rowIn .8s ease both}.glow{animation:glow 1.4s ease-out 2}
+.btn{cursor:pointer;transition:background .15s,transform .1s}.btn:hover{background:rgba(255,255,255,.08)!important}.btn:active{transform:scale(.97)}
+.pri{cursor:pointer;transition:background .15s,transform .1s}.pri:hover{background:#E4E4E7!important}.pri:active{transform:scale(.97)}
+input:focus{outline:none;border-color:rgba(255,255,255,.32)!important}
+.f{height:44px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.3);color:#FAFAFA;padding:0 12px;font:inherit;font-size:14px;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #09090B; color: #FAFAFA; font-family: {{font}}; line-height: 1.5">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; border-bottom: 1px solid rgba(255,255,255,0.06)">
+  <div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div style="width: 28px; height: 28px; border-radius: 8px; background: #FAFAFA; color: #09090B; display: flex; align-items: center; justify-content: center; font-weight: 600">₾</div>
+      <span style="font-weight: 600; font-size: 15px">Budgetting</span>
+    </div>
+    <nav style="display: flex; gap: 4px; font-size: 13px">
+      <a href="Main.dc.html" style="padding: 6px 12px; border-radius: 8px; text-decoration: none">{{t.dashboard}}</a>
+      <a href="Budgets.dc.html" style="padding: 6px 12px; border-radius: 8px; text-decoration: none">{{t.budgets}}</a>
+      <a href="#" style="padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,0.07); color: #FAFAFA; text-decoration: none">{{t.income}}</a>
+    </nav>
+  </div>
+  <div class="glass" style="display: flex; padding: 3px; border-radius: 10px; gap: 2px">
+    <sc-for list="{{langs}}" as="l" hint-placeholder-count="2">
+      <button onClick="{{l.pick}}" style="height: 30px; min-width: 38px; border: 0; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; transition: background .2s; background: {{l.bg}}; color: {{l.fg}}">{{l.label}}</button>
+    </sc-for>
+  </div>
+</header>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+  <h1 class="in" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.4">{{t.title}}</h1>
+
+  <section class="glass in {{payGlow}}" style="padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px; animation-delay: .06s; border-color: {{payBorder}}">
+    <div style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: rgba(127,209,168,0.12); display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FD1A8" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M17 7.5c-.8-1.5-2.7-2.5-5-2.5-2.8 0-5 1.5-5 3.5S9 11 12 11.5s5 1.5 5 3.5-2.2 3.5-5 3.5c-2.3 0-4.2-1-5-2.5"></path></svg>
+    </div>
+    <div style="flex: 1 1 260px; min-width: 0">
+      <div style="font-size: 15px; font-weight: 500">{{payTitle}}</div>
+      <div style="font-size: 13px; color: #A1A1AA">{{payBody}}</div>
+    </div>
+    <div style="text-align: right">
+      <div style="font-size: 12px; color: #A1A1AA">{{t.s2s}}</div>
+      <div class="num" style="font-size: 26px; font-weight: 500; color: {{s2sColor}}">{{s2s}}</div>
+    </div>
+    <sc-if value="{{payPending}}" hint-placeholder-val="{{ true }}">
+      <button class="pri" onClick="{{confirmPay}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #FAFAFA; color: #09090B; font: inherit; font-size: 14px; font-weight: 600">{{t.received}}</button>
+    </sc-if>
+    <sc-if value="{{payDone}}" hint-placeholder-val="{{ false }}">
+      <button class="btn" onClick="{{undoPay}}" style="height: 44px; padding: 0 16px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; background: transparent; color: #FAFAFA; font: inherit; font-size: 14px">{{t.undo}}</button>
+    </sc-if>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px">
+    <section class="glass in" style="flex: 3 1 520px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 12px; animation-delay: .12s">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{t.static}}</h2>
+        <span style="font-size: 12px; color: #A1A1AA">{{t.staticHint}}</span>
+      </div>
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="3">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; background: rgba(255,255,255,0.02)">
+          <div style="flex: 1 1 200px; min-width: 0">
+            <div style="font-size: 14px; font-weight: 500">{{r.name}}</div>
+            <div style="font-size: 12px; color: #A1A1AA">{{r.when}} · {{t.next}} <span class="num">{{r.next}}</span></div>
+          </div>
+          <div style="text-align: right">
+            <div class="num" style="font-size: 15px">{{r.amt}}</div>
+            <div class="num" style="font-size: 11px; color: #A1A1AA">{{r.conv}}</div>
+          </div>
+          <button role="switch" aria-checked="{{r.auto}}" onClick="{{r.toggle}}" style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 4px; border: 0; background: transparent; color: #A1A1AA; font: inherit; font-size: 12px; cursor: pointer">
+            <span style="width: 36px; height: 20px; border-radius: 999px; position: relative; transition: background .25s; background: {{r.trackBg}}"><span style="position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FAFAFA; transition: left .25s cubic-bezier(.2,.7,.2,1); left: {{r.knob}}"></span></span>
+            <span style="min-width: 92px; text-align: left">{{r.mode}}</span>
+          </button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="glass in" style="flex: 2 1 360px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 14px; animation-delay: .18s">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{t.dynamic}}</h2>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <sc-for list="{{kinds}}" as="k" hint-placeholder-count="4">
+          <button onClick="{{k.pick}}" style="height: 34px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; transition: all .2s; border: 1px solid {{k.border}}; background: {{k.bg}}; color: {{k.fg}}">{{k.label}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <input class="f num" aria-label="{{t.amount}}" inputmode="decimal" placeholder="0.00 ₾" value="{{amount}}" onChange="{{setAmount}}" style="width: 130px; flex: none">
+        <input class="f" aria-label="{{t.source}}" placeholder="{{t.source}}" value="{{source}}" onChange="{{setSource}}" style="flex: 1; min-width: 0">
+      </div>
+      <button class="pri" onClick="{{log}}" style="height: 44px; border: 0; border-radius: 10px; background: #FAFAFA; color: #09090B; font: inherit; font-size: 14px; font-weight: 600; opacity: {{logOp}}">{{t.log}}</button>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <sc-for list="{{adhoc}}" as="a" hint-placeholder-count="3">
+          <div class="{{a.cls}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.02)">
+            <div style="flex: 1; min-width: 0"><div style="font-size: 14px">{{a.source}}</div><div style="font-size: 12px; color: #A1A1AA">{{a.kind}} · {{a.date}}</div></div>
+            <span class="num" style="font-size: 14px; color: #7FD1A8">{{a.amt}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <section class="glass in" style="padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; animation-delay: .24s">
+    <div style="flex: 1 1 300px; font-size: 13px; color: #A1A1AA"><span style="color: #FAFAFA; font-weight: 500">{{t.ruleTitle}}</span> {{t.ruleBody}}</div>
+    <div class="num" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px">
+      <span style="padding: 6px 10px; border-radius: 8px; background: rgba(127,209,168,0.12); color: #7FD1A8">{{t.confirmed}}</span>
+      <span style="color: #A1A1AA">−</span>
+      <span style="padding: 6px 10px; border-radius: 8px; background: rgba(232,176,75,0.12); color: #E8B04B">{{t.billsDue}}</span>
+      <span style="color: #A1A1AA">=</span>
+      <span style="padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15)">{{t.s2s}}</span>
+      <span style="padding: 6px 10px; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.15); color: #A1A1AA; text-decoration: line-through">{{t.expected}}</span>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const T = {
+  en: { dashboard:'Dashboard', budgets:'Budgets', income:'Income', title:'Income', s2s:'Safe to spend', payTitle:'Payday · Salary from Acme LLC', payBody:'₾3,500.00 is due today. Confirm once it lands in your account.', payDone:'Salary confirmed', payDoneBody:'₾3,500.00 added to confirmed funds.', received:'Confirm received', undo:'Undo', static:'Static income', staticHint:'Recurring rules · auto or 1-click confirm', next:'next', monthly:(d)=>`Monthly on the ${d}`, biweekly:'Every other Friday', auto:'Auto-confirm', manual:'1-click confirm', dynamic:'Dynamic income', amount:'Amount', source:'Source, e.g. client name', log:'Log income', ruleTitle:'How Safe-to-Spend counts income.', ruleBody:'Only money that has actually arrived counts. Scheduled income is shown, never spent in advance.', confirmed:'Confirmed funds', billsDue:'Bills before payday', expected:'Expected income', kinds:['Freelance','Gift','Refund','Other'], today:'Today', r1:'Salary · Acme LLC', r2:'Apartment rent', r3:'Contract · Studio', d1:'10 Dec', d2:'2 Dec', d3:'28 Nov', a1:'Logo for café', a2:'Birthday gift', a3:'Bolt refund' },
+  ka: { dashboard:'მთავარი', budgets:'ბიუჯეტი', income:'შემოსავალი', title:'შემოსავალი', s2s:'ხარჯვისთვის ხელმისაწვდომი', payTitle:'ხელფასის დღე · Acme LLC', payBody:'დღეს მოსალოდნელია 3 500,00 ₾. დაადასტურეთ, როცა ანგარიშზე ჩაირიცხება.', payDone:'ხელფასი დადასტურდა', payDoneBody:'3 500,00 ₾ დაემატა დადასტურებულ თანხას.', received:'ჩარიცხვის დადასტურება', undo:'დაბრუნება', static:'სტაბილური შემოსავალი', staticHint:'განმეორებადი წესები · ავტომატური ან ერთი კლიკით', next:'შემდეგი', monthly:(d)=>`ყოველთვე, ${d} რიცხვში`, biweekly:'ყოველ მეორე პარასკევს', auto:'ავტომატური', manual:'ერთი კლიკით', dynamic:'არარეგულარული შემოსავალი', amount:'თანხა', source:'წყარო, მაგ. კლიენტის სახელი', log:'შემოსავლის დამატება', ruleTitle:'როგორ ითვლის შემოსავალს.', ruleBody:'ითვლება მხოლოდ ის თანხა, რომელიც რეალურად ჩაირიცხა. დაგეგმილი შემოსავალი ჩანს, მაგრამ წინასწარ არ იხარჯება.', confirmed:'დადასტურებული თანხა', billsDue:'გადასახადები ხელფასამდე', expected:'მოსალოდნელი შემოსავალი', kinds:['ფრილანსი','საჩუქარი','დაბრუნება','სხვა'], today:'დღეს', r1:'ხელფასი · Acme LLC', r2:'ბინის გაქირავება', r3:'კონტრაქტი · სტუდია', d1:'10 დეკ', d2:'2 დეკ', d3:'28 ნოე', a1:'ლოგო კაფესთვის', a2:'დაბადების დღის საჩუქარი', a3:'Bolt-ის დაბრუნება' }
+};
+const RATES = { GEL:1, USD:2.6912, EUR:2.9135 };
+const SYM = { GEL:'₾', USD:'$', EUR:'€' };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { lang:'ka', paid:false, auto:[false, true, false], kind:0, amount:'', source:'', adhoc:[{ k:0, s:'a1', amt:45000, d:'d1' }, { k:1, s:'a2', amt:20000, d:'d2' }, { k:2, s:'a3', amt:1250, d:'d3' }], newId:null, disp:357260 }; }
+  componentDidUpdate() { const target = 357260 + (this.state.paid ? 350000 : 0) + this.state.adhoc.filter(a => a.id).reduce((x, a) => x + a.amt, 0); if (target !== this.target) this.animTo(target); }
+  componentDidMount() { this.target = 357260; }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  animTo(target) { this.target = target; cancelAnimationFrame(this.raf); const from = this.state.disp, t0 = performance.now();
+    const step = (now) => { const k = Math.min(1, (now - t0) / 1000), e = 1 - Math.pow(1 - k, 4); this.setState({ disp: Math.round(from + (target - from) * e) }); if (k < 1) this.raf = requestAnimationFrame(step); };
+    this.raf = requestAnimationFrame(step); }
+  money(minor, cur) { cur = cur || 'GEL'; const ka = this.state.lang === 'ka'; const a = Math.abs(minor);
+    const main = Math.floor(a / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ka ? ' ' : ','); const s = main + (ka ? ',' : '.') + String(a % 100).padStart(2, '0');
+    return cur === 'GEL' ? s + ' ₾' : SYM[cur] + s; }
+  renderVals() {
+    const st = this.state, t = T[st.lang];
+    const R = [ { name:t.r1, when:t.monthly(22), next:'22.12', amt:350000, cur:'GEL' }, { name:t.r2, when:t.monthly(1), next:'01.01', amt:40000, cur:'USD' }, { name:t.r3, when:t.biweekly, next:'25.12', amt:60000, cur:'EUR' } ];
+    const amtN = Math.round((parseFloat(String(st.amount).replace(',', '.')) || 0) * 100);
+    return {
+      t, font: st.lang === 'ka' ? "'Noto Sans Georgian', 'Inter', sans-serif" : "'Inter', 'Noto Sans Georgian', sans-serif",
+      langs: [['ka','KA'],['en','EN']].map(([k, l]) => ({ label:l, pick: () => this.setState({ lang:k }), bg: st.lang === k ? '#FAFAFA' : 'transparent', fg: st.lang === k ? '#09090B' : '#A1A1AA' })),
+      payTitle: st.paid ? t.payDone : t.payTitle, payBody: st.paid ? t.payDoneBody : t.payBody,
+      payPending: !st.paid, payDone: st.paid, payGlow: st.paid ? 'glow' : '', payBorder: st.paid ? 'rgba(127,209,168,0.35)' : 'rgba(255,255,255,0.08)',
+      confirmPay: () => this.setState({ paid:true }), undoPay: () => this.setState({ paid:false }),
+      s2s: this.money(st.disp), s2sColor: st.disp > 357260 ? '#7FD1A8' : '#FAFAFA',
+      rules: R.map((r, i) => ({ ...r, amt: this.money(r.amt, r.cur), conv: r.cur === 'GEL' ? '' : '≈ ' + this.money(Math.round(r.amt * RATES[r.cur])) + ' · NBG',
+        auto: st.auto[i] ? 'true' : 'false', mode: st.auto[i] ? t.auto : t.manual, trackBg: st.auto[i] ? '#7FD1A8' : 'rgba(255,255,255,0.15)', knob: st.auto[i] ? '18px' : '2px',
+        toggle: () => this.setState(s => ({ auto: s.auto.map((v, j) => j === i ? !v : v) })) })),
+      kinds: t.kinds.map((label, i) => ({ label, pick: () => this.setState({ kind:i }), border: st.kind === i ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.08)', bg: st.kind === i ? 'rgba(255,255,255,0.08)' : 'transparent', fg: st.kind === i ? '#FAFAFA' : '#A1A1AA' })),
+      amount: st.amount, source: st.source,
+      setAmount: (e) => this.setState({ amount: e.target.value.replace(/[^0-9.,]/g, '') }), setSource: (e) => this.setState({ source: e.target.value }),
+      logOp: amtN > 0 ? 1 : 0.4,
+      log: () => { if (amtN <= 0) return; const id = Date.now(); this.setState(s => ({ adhoc: [{ id, k: s.kind, src: s.source.trim(), amt: amtN, d:'today' }, ...s.adhoc], newId:id, amount:'', source:'' })); },
+      adhoc: st.adhoc.slice(0, 4).map(a => ({ source: a.src || (a.s ? t[a.s] : t.kinds[a.k]), kind: t.kinds[a.k], date: a.d === 'today' ? t.today : t[a.d], amt: '+' + this.money(a.amt), cls: a.id && a.id === st.newId ? 'rowIn' : '' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

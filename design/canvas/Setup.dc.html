@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>Setup and admin gate</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+Georgian:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#08090C}
+a{color:#A1A1AA}a:hover{color:#FAFAFA}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@keyframes slide{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.slide{animation:slide .45s cubic-bezier(.2,.7,.2,1) both}.rise{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}.pop{animation:pop .3s ease both}
+.spin{animation:spin .8s linear infinite}
+.btn{cursor:pointer;transition:background .15s,transform .1s}.btn:hover{background:rgba(255,255,255,.08)!important}.btn:active{transform:scale(.97)}
+.pri{cursor:pointer;transition:background .15s,transform .1s}.pri:hover{background:#FFFFFF!important}.pri:active{transform:scale(.97)}
+.pill{cursor:pointer;transition:background .25s,color .25s,border-color .25s,transform .1s}.pill:active{transform:scale(.96)}
+input:focus{outline:none;border-color:rgba(255,255,255,.3)!important;background:rgba(0,0,0,.4)!important}
+.f{height:44px;border:1px solid rgba(255,255,255,.09);border-radius:10px;background:rgba(0,0,0,.28);color:#FAFAFA;padding:0 12px;font:inherit;font-size:14px;box-sizing:border-box;width:100%;transition:border-color .2s,background .2s}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255,255,255,0.04), transparent), #08090C; color: #FAFAFA; font-family: {{font}}; line-height: 1.5; display: flex; align-items: flex-start; justify-content: center; padding: 56px 20px; box-sizing: border-box">
+<div class="rise" style="width: 100%; max-width: 896px; display: flex; flex-wrap: wrap; background: rgba(22,24,29,0.65); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 32px 80px rgba(0,0,0,0.45); overflow: hidden">
+
+  <aside style="flex: 1 1 260px; min-width: 0; padding: 28px; box-sizing: border-box; background: rgba(255,255,255,0.025); display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 26px; height: 26px; border-radius: 7px; background: #F4F4F5; color: #08090C; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; font-family: 'Inter', 'Noto Sans Georgian', sans-serif">₾</div>
+        <span style="font-weight: 600; font-size: 14px">Budgetting</span>
+      </div>
+      <div style="display: flex; padding: 3px; border-radius: 9px; gap: 2px; background: rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06)">
+        <sc-for list="{{langs}}" as="l" hint-placeholder-count="2">
+          <button onClick="{{l.pick}}" style="height: 26px; min-width: 34px; border: 0; border-radius: 6px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; transition: background .2s; background: {{l.bg}}; color: {{l.fg}}">{{l.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div>
+      <h1 style="margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.5">{{t.title}}</h1>
+      <p style="margin: 0; font-size: 13px; color: #A1A1AA">{{t.lead}}</p>
+    </div>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <li style="display: flex; gap: 12px; padding: 10px; border-radius: 10px; transition: background .3s, box-shadow .3s; background: {{s.bg}}; box-shadow: {{s.shadow}}">
+          <span class="num" style="width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all .3s; border: 1px solid {{s.ring}}; background: {{s.dotBg}}; color: {{s.dotFg}}">{{s.mark}}</span>
+          <div style="min-width: 0"><div style="font-size: 13px; font-weight: 500; color: {{s.fg}}">{{s.name}}</div><div style="font-size: 12px; color: #8A8F98">{{s.hint}}</div></div>
+        </li>
+      </sc-for>
+    </ol>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 11px; color: #8A8F98"><span>{{t.progress}}</span><span class="num">{{progress}}%</span></div>
+      <div style="height: 3px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden"><div style="height: 100%; background: #F4F4F5; border-radius: 999px; transition: width .6s cubic-bezier(.2,.7,.2,1); width: {{progress}}%"></div></div>
+    </div>
+  </aside>
+
+  <section style="flex: 3 1 460px; min-width: 0; padding: 28px 32px; box-sizing: border-box; min-height: 580px; display: flex; flex-direction: column">
+
+    <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+      <div class="slide" style="display: flex; flex-direction: column; gap: 16px; flex: 1">
+        <div><div class="num" style="font-size: 11px; color: #8A8F98">01 / 03</div><h2 style="margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.5">{{t.s1}}</h2><p style="margin: 2px 0 0; font-size: 13px; color: #A1A1AA">{{t.s1d}}</p></div>
+        <sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+              <label for="{{f.id}}" style="font-size: 13px; color: #D4D4D8">{{f.label}}</label>
+              <button class="pill" onClick="{{f.verify}}" style="height: 26px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 11px; display: flex; align-items: center; gap: 6px; border: 1px solid {{f.pBorder}}; background: {{f.pBg}}; color: {{f.pFg}}">
+                <sc-if value="{{f.busy}}" hint-placeholder-val="{{ false }}"><span class="spin" style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.2); border-top-color: #FAFAFA"></span></sc-if>
+                <sc-if value="{{f.ok}}" hint-placeholder-val="{{ false }}"><svg class="pop" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></sc-if>
+                <sc-if value="{{f.idle}}" hint-placeholder-val="{{ true }}"><span style="width: 6px; height: 6px; border-radius: 50%; background: #71717A"></span></sc-if>
+                {{f.pLabel}}
+              </button>
+            </div>
+            <input id="{{f.id}}" class="f num" type="{{f.type}}" value="{{f.value}}" onChange="{{f.set}}" placeholder="{{f.ph}}" autocomplete="off" spellcheck="false">
+            <div style="font-size: 12px; color: #8A8F98">{{f.help}}</div>
+          </div>
+        </sc-for>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="font-size: 13px; color: #D4D4D8">{{t.provider}}</div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0,0,0,0.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06)">
+            <sc-for list="{{providers}}" as="p" hint-placeholder-count="3">
+              <button onClick="{{p.pick}}" style="height: 34px; border: 0; border-radius: 7px; font: inherit; font-size: 13px; cursor: pointer; transition: background .2s, color .2s; background: {{p.bg}}; color: {{p.fg}}">{{p.label}}</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #8A8F98">
+          <span>{{t.scopes}}</span>
+          <sc-for list="{{scopes}}" as="sc" hint-placeholder-count="3">
+            <span class="num" style="padding: 2px 8px; border-radius: 6px; transition: all .3s; background: {{sc.bg}}; color: {{sc.fg}}">{{sc.label}}</span>
+          </sc-for>
+        </div>
+        <div style="flex: 1"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 4px">
+          <span style="font-size: 12px; color: #8A8F98; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg>{{t.enc}}</span>
+          <div style="display: flex; gap: 8px">
+            <button class="btn" onClick="{{verifyAll}}" style="height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: transparent; color: #FAFAFA; font: inherit; font-size: 13px">{{t.verifyAll}}</button>
+            <button class="pri" onClick="{{next}}" style="height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #F4F4F5; color: #08090C; font: inherit; font-size: 13px; font-weight: 600; transition: opacity .3s; opacity: {{nextOp}}">{{t.next}}</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+      <div class="slide" style="display: flex; flex-direction: column; gap: 18px; flex: 1">
+        <div><div class="num" style="font-size: 11px; color: #8A8F98">02 / 03</div><h2 style="margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.5">{{t.s2}}</h2><p style="margin: 2px 0 0; font-size: 13px; color: #A1A1AA">{{t.s2d}}</p></div>
+        <sc-if value="{{notSigned}}" hint-placeholder-val="{{ true }}">
+          <button class="pri" onClick="{{signIn}}" style="height: 48px; border: 0; border-radius: 12px; background: #F4F4F5; color: #08090C; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px">
+            <sc-if value="{{signing}}" hint-placeholder-val="{{ false }}"><span class="spin" style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.15); border-top-color: #08090C"></span></sc-if>{{signLabel}}
+          </button>
+        </sc-if>
+        <sc-if value="{{signed}}" hint-placeholder-val="{{ false }}">
+          <div class="pop" style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(127,209,168,0.06); box-shadow: inset 0 0 0 1px rgba(127,209,168,0.25)">
+            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FAFAFA" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></div>
+            <div style="flex: 1; min-width: 0"><div style="font-size: 14px">admin@example.com</div><div style="font-size: 12px; color: #A1A1AA">{{t.firstUser}}</div></div>
+            <span class="num" style="font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(127,209,168,0.15); color: #7FD1A8">ADMIN</span>
+          </div>
+        </sc-if>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="wl" style="font-size: 13px; color: #D4D4D8">{{t.whitelist}}</label>
+          <div style="display: flex; gap: 8px">
+            <input id="wl" class="f" placeholder="name@gmail.com" value="{{email}}" onChange="{{setEmail}}">
+            <button class="btn" onClick="{{addEmail}}" style="height: 44px; padding: 0 16px; flex: none; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: transparent; color: #FAFAFA; font: inherit; font-size: 13px">{{t.addMember}}</button>
+          </div>
+          <sc-for list="{{members}}" as="m" hint-placeholder-count="1">
+            <div class="pop" style="display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,0.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); font-size: 13px">
+              <span>{{m.email}}</span><span class="num" style="font-size: 11px; color: #A1A1AA">MEMBER</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="flex: 1"></div>
+        <div style="display: flex; justify-content: space-between; gap: 8px">
+          <button class="btn" onClick="{{back}}" style="height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: transparent; color: #FAFAFA; font: inherit; font-size: 13px">{{t.back}}</button>
+          <button class="pri" onClick="{{next}}" style="height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #F4F4F5; color: #08090C; font: inherit; font-size: 13px; font-weight: 600; transition: opacity .3s; opacity: {{nextOp}}">{{t.next}}</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+      <div class="slide" style="display: flex; flex-direction: column; gap: 18px; flex: 1">
+        <div><div class="num" style="font-size: 11px; color: #8A8F98">03 / 03</div><h2 style="margin: 2px 0 0; font-size: 18px; font-weight: 600; line-height: 1.5">{{t.s3}}</h2><p style="margin: 2px 0 0; font-size: 13px; color: #A1A1AA">{{t.s3d}}</p></div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 13px; color: #D4D4D8">{{t.currency}}</div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{curs}}" as="c" hint-placeholder-count="3">
+              <button onClick="{{c.pick}}" style="height: 60px; border-radius: 12px; font: inherit; cursor: pointer; transition: all .2s; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid {{c.border}}; background: {{c.bg}}; color: #FAFAFA"><span style="font-size: 18px; font-family: 'Inter', 'Noto Sans Georgian', sans-serif">{{c.sym}}</span><span class="num" style="font-size: 11px; color: #A1A1AA">{{c.code}}</span></button>
+            </sc-for>
+          </div>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #D4D4D8">{{t.opening}}
+          <div style="display: flex; align-items: baseline; gap: 8px; border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; padding: 0 16px; background: rgba(0,0,0,0.28)">
+            <input class="num" inputmode="decimal" value="{{opening}}" onChange="{{setOpening}}" style="flex: 1; min-width: 0; height: 58px; border: 0; background: transparent; color: #FAFAFA; font-size: 28px; letter-spacing: -0.02em; font-family: 'JetBrains Mono', monospace">
+            <span style="font-size: 18px; color: #8A8F98; font-family: 'Inter', 'Noto Sans Georgian', sans-serif">{{curSym}}</span>
+          </div>
+          <span class="num" style="font-size: 11px; color: #8A8F98">{{t.stored}} {{minor}}</span>
+        </label>
+        <div style="flex: 1"></div>
+        <sc-if value="{{finished}}" hint-placeholder-val="{{ false }}">
+          <div class="pop" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(127,209,168,0.06); box-shadow: inset 0 0 0 1px rgba(127,209,168,0.25); font-size: 13px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FD1A8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+            <span style="flex: 1">{{t.ready}}</span>
+            <a href="Main.dc.html" style="color: #FAFAFA; font-weight: 500">{{t.open}} →</a>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; gap: 8px">
+          <button class="btn" onClick="{{back}}" style="height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: transparent; color: #FAFAFA; font: inherit; font-size: 13px">{{t.back}}</button>
+          <button class="pri" onClick="{{finish}}" style="height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #F4F4F5; color: #08090C; font: inherit; font-size: 13px; font-weight: 600">{{t.finish}}</button>
+        </div>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+const T = {
+  en: { title:'Set up Budgetting', lead:'No admin exists yet, so every route leads here.', progress:'Setup progress', s1:'Connect services', s1h:'Google OAuth and AI key', s1d:'Each value is checked live, then sealed before it reaches the database.', fId:'Google Client ID', fSecret:'Google Client Secret', fKey:'AI API key', hId:'From Google Cloud Console › Credentials › OAuth client.', hSecret:'Shown once when the OAuth client is created.', hKey:'Used for receipt reading and the agent’s tools.', idle:'Verify', busy:'Checking…', okId:'Valid', okSecret:'Accepted', okKey:'Valid · encrypted', provider:'AI provider', scopes:'Scopes', enc:'AES-256-GCM at rest', verifyAll:'Verify all', next:'Continue', back:'Back', s2:'Sign in and invite', s2h:'First user becomes admin', s2d:'The first Google account to sign in becomes ADMIN. Add household members by email.', sign:'Sign in with Google', signing:'Waiting for Google…', firstUser:'First sign-in · full access', whitelist:'Household members (Google email)', addMember:'Add', s3:'Preferences', s3h:'Currency, language, balance', s3d:'You can change these later. Rates come from the National Bank of Georgia daily.', currency:'Primary currency', opening:'Opening cash balance', stored:'Stored as minor units:', minorG:' tetri', minorX:' cents', finish:'Finish setup', ready:'All set. Your dashboard is ready.', open:'Open dashboard' },
+  ka: { title:'Budgetting-ის გამართვა', lead:'ადმინისტრატორი ჯერ არ არსებობს, ამიტომ ყველა გვერდი აქ მოგიყვანთ.', progress:'გამართვის პროგრესი', s1:'სერვისების დაკავშირება', s1h:'Google OAuth და AI გასაღები', s1d:'თითოეული მნიშვნელობა მოწმდება და ბაზაში მხოლოდ დაშიფრული ინახება.', fId:'Google კლიენტის ID (Client ID)', fSecret:'Google კლიენტის საიდუმლო კოდი (Client Secret)', fKey:'AI API გასაღები', hId:'Google Cloud Console › Credentials › OAuth client.', hSecret:'ჩანს ერთხელ, OAuth კლიენტის შექმნისას.', hKey:'გამოიყენება ქვითრების წასაკითხად და აგენტის ხელსაწყოებისთვის.', idle:'შემოწმება', busy:'მოწმდება…', okId:'ვალიდურია', okSecret:'მიღებულია', okKey:'ვალიდურია · დაშიფრული', provider:'AI პროვაიდერი', scopes:'წვდომები', enc:'AES-256-GCM დაშიფვრა', verifyAll:'ყველას შემოწმება', next:'გაგრძელება', back:'უკან', s2:'შესვლა და მოწვევა', s2h:'პირველი მომხმარებელი ადმინია', s2d:'პირველი Google ანგარიში, რომელიც შევა, ხდება ADMIN. ოჯახის წევრები დაამატეთ ელფოსტით.', sign:'შესვლა Google-ით', signing:'ველოდებით Google-ს…', firstUser:'პირველი შესვლა · სრული წვდომა', whitelist:'ოჯახის წევრები (Google ელფოსტა)', addMember:'დამატება', s3:'პარამეტრები', s3h:'ვალუტა, ენა, ნაშთი', s3d:'შეგიძლიათ მოგვიანებით შეცვალოთ. კურსი ყოველდღე ეროვნული ბანკიდან მოდის.', currency:'ძირითადი ვალუტა', opening:'საწყისი ნაღდი ნაშთი', stored:'ინახება მცირე ერთეულებში:', minorG:' თეთრი', minorX:' ცენტი', finish:'დასრულება', ready:'მზადაა. თქვენი მთავარი გვერდი გამართულია.', open:'მთავარზე გადასვლა' }
+};
+const SYM = { GEL:'₾', USD:'$', EUR:'€' };
+const FIELDS = [
+  { k:'cid', id:'f-cid', label:'fId', help:'hId', ok:'okId', type:'text', ph:'…apps.googleusercontent.com', ms:900 },
+  { k:'secret', id:'f-secret', label:'fSecret', help:'hSecret', ok:'okSecret', type:'password', ph:'GOCSPX-…', ms:1200 },
+  { k:'key', id:'f-key', label:'fKey', help:'hKey', ok:'okKey', type:'password', ph:'sk-…', ms:1500 }
+];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { lang:'ka', step:0, vals:{ cid:'1043-example.apps.googleusercontent.com', secret:'placeholder-secret', key:'placeholder-key' }, st:{ cid:'idle', secret:'idle', key:'idle' },
+      provider:0, signed:false, signing:false, email:'', members:['member@example.com'], cur:'GEL', opening:'2500.00', finished:false };
+    this.timers = [];
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  later(f, ms) { this.timers.push(setTimeout(f, ms)); }
+  verify(k, ms) {
+    if (!this.state.vals[k].trim()) return;
+    this.setState(s => ({ st: { ...s.st, [k]:'busy' } }));
+    this.later(() => this.setState(s => s.st[k] === 'busy' ? { st: { ...s.st, [k]:'ok' } } : null), ms);
+  }
+  renderVals() {
+    const st = this.state, t = T[st.lang];
+    const allOk = FIELDS.every(f => st.st[f.k] === 'ok');
+    const oauthOk = st.st.cid === 'ok' && st.st.secret === 'ok';
+    const steps = [[t.s1, t.s1h], [t.s2, t.s2h], [t.s3, t.s3h]].map(([name, hint], i) => {
+      const done = i < st.step || (i === 2 && st.finished), now = i === st.step && !done;
+      return { name, hint, mark: done ? '✓' : String(i + 1), bg: now ? 'rgba(255,255,255,0.05)' : 'transparent', shadow: now ? 'inset 0 1px 0 rgba(255,255,255,0.05)' : 'none', fg: now || done ? '#FAFAFA' : '#A1A1AA',
+        ring: done ? '#7FD1A8' : now ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.15)', dotBg: done ? 'rgba(127,209,168,0.15)' : 'transparent', dotFg: done ? '#7FD1A8' : '#FAFAFA' };
+    });
+    const canNext = st.step === 0 ? allOk : st.signed;
+    const okCount = FIELDS.filter(f => st.st[f.k] === 'ok').length;
+    const progress = st.finished ? 100 : Math.round(st.step * 33.3 + (st.step === 0 ? okCount * 9 : st.step === 1 && st.signed ? 15 : 0));
+    const minorN = Math.round((parseFloat(String(st.opening).replace(',', '.')) || 0) * 100);
+    return {
+      t, font: st.lang === 'ka' ? "'Noto Sans Georgian', 'Inter', sans-serif" : "'Inter', 'Noto Sans Georgian', sans-serif",
+      langs: [['ka','KA'],['en','EN']].map(([k, l]) => ({ label:l, pick: () => this.setState({ lang:k }), bg: st.lang === k ? '#F4F4F5' : 'transparent', fg: st.lang === k ? '#08090C' : '#A1A1AA' })),
+      steps, progress,
+      s1: st.step === 0, s2: st.step === 1, s3: st.step === 2,
+      fields: FIELDS.map(f => { const s = st.st[f.k];
+        return { id: f.id, label: t[f.label], help: t[f.help], type: f.type, ph: f.ph, value: st.vals[f.k],
+          set: (e) => { const v = e.target.value; this.setState(x => ({ vals: { ...x.vals, [f.k]: v }, st: { ...x.st, [f.k]:'idle' } })); },
+          verify: () => this.verify(f.k, f.ms), busy: s === 'busy', ok: s === 'ok', idle: s === 'idle',
+          pLabel: s === 'ok' ? t[f.ok] : s === 'busy' ? t.busy : t.idle,
+          pBorder: s === 'ok' ? 'rgba(127,209,168,0.35)' : 'rgba(255,255,255,0.12)', pBg: s === 'ok' ? 'rgba(127,209,168,0.12)' : 'transparent', pFg: s === 'ok' ? '#7FD1A8' : '#A1A1AA' }; }),
+      providers: ['Claude','GPT','Gemini'].map((label, i) => ({ label, pick: () => this.setState(s => ({ provider:i, st: { ...s.st, key:'idle' } })), bg: st.provider === i ? 'rgba(255,255,255,0.1)' : 'transparent', fg: st.provider === i ? '#FAFAFA' : '#A1A1AA' })),
+      scopes: ['openid', 'email', 'calendar.events'].map(label => ({ label: (oauthOk ? '✓ ' : '') + label, bg: oauthOk ? 'rgba(127,209,168,0.12)' : 'rgba(255,255,255,0.05)', fg: oauthOk ? '#7FD1A8' : '#A1A1AA' })),
+      verifyAll: () => FIELDS.forEach(f => { if (st.st[f.k] !== 'ok') this.verify(f.k, f.ms); }),
+      next: () => { if (canNext) this.setState({ step: st.step + 1 }); }, nextOp: canNext ? 1 : 0.4,
+      back: () => this.setState({ step: Math.max(0, st.step - 1), finished:false }),
+      notSigned: !st.signed, signed: st.signed, signing: st.signing, signLabel: st.signing ? t.signing : t.sign,
+      signIn: () => { if (st.signing) return; this.setState({ signing:true }); this.later(() => this.setState({ signed:true, signing:false }), 1200); },
+      email: st.email, setEmail: (e) => this.setState({ email: e.target.value }),
+      addEmail: () => { const v = st.email.trim(); if (v.includes('@')) this.setState({ members: [...st.members, v], email:'' }); },
+      members: st.members.map(email => ({ email })),
+      curs: ['GEL','USD','EUR'].map(c => ({ code:c, sym:SYM[c], pick: () => this.setState({ cur:c }), border: st.cur === c ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.08)', bg: st.cur === c ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.2)' })),
+      opening: st.opening, setOpening: (e) => this.setState({ opening: e.target.value.replace(/[^0-9.,]/g, '') }),
+      curSym: SYM[st.cur], minor: minorN.toLocaleString('en-US') + (st.cur === 'GEL' ? t.minorG : t.minorX),
+      finished: st.finished, finish: () => this.setState({ finished:true })
+    };
+  }
+}
+</script>
+</body>
+</html>

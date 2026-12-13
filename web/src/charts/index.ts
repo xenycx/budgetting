@@ -1,0 +1,10 @@
+// Chart kit public API (hand-built SVG, PLAN.md §6.5). See README.md.
+export { HeroChart, type HeroChartProps } from './HeroChart'
+export { SegmentedBudgetBar, type SegmentedBudgetBarProps, type BudgetSegment } from './SegmentedBudgetBar'
+export { PaceChart, paceFromReport, paceFromHero, type PaceChartProps, type PaceChartData } from './PaceChart'
+export { BudgetVsActual, envelopeToRow, type BudgetVsActualProps, type BudgetVsActualRow } from './BudgetVsActual'
+export { IncomeVsSpending, type IncomeVsSpendingProps } from './IncomeVsSpending'
+export { GoalRing, type GoalRingProps } from './GoalRing'
+export { Sparkline, type SparklineProps } from './Sparkline'
+export { ChartFrame, Legend, DataTable, useHoverIndex, barPath, niceMax, ticks, nearestIndex, bandIndex, linePath, type LegendItem, type TableData, type ChartFrameProps } from './core'
+export { heroGeometry, paceGeometry, ivsGeometry, segmentWidths, bvaScale, ringDash, type HeroMetric, type HeroType, type HeroGeometry, type PaceInput, type PaceGeometry, type IvsGeometry } from './geometry'
