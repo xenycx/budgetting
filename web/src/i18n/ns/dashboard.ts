@@ -3,10 +3,11 @@ import { defineNs } from '../define'
 // Namespace "dashboard" (owner: A9).
 export const dashboard = defineNs(
   {
+    allInsights: 'ყველა ანალიზი',
     title: 'მთავარი',
     prevMonth: 'წინა თვე',
     nextMonth: 'შემდეგი თვე',
-    wsLabel: 'სამუშაო სივრცე',
+    wsLabel: 'ვისი ხარჯები',
     ws: { all: 'ყველა', personal: 'პირადი', household: 'ოჯახი' },
     asOfToday: 'ხელმისაწვდომი თანხა და მომდევნო 14 დღე ყოველთვის დღევანდელი მდგომარეობით ჩანს',
     customize: 'მორგება',
@@ -58,7 +59,7 @@ export const dashboard = defineNs(
       note: 'შენიშვნა',
       optional: 'არასავალდებულო',
       date: 'თარიღი',
-      scope: 'სივრცე',
+      scope: 'ვისია',
       save: 'შენახვა',
       amountError: 'შეიყვანეთ 0-ზე მეტი თანხა',
       amountTooBig: 'თანხა ძალიან დიდია',
@@ -89,10 +90,11 @@ export const dashboard = defineNs(
     },
   },
   {
+    allInsights: 'All insights',
     title: 'Dashboard',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
-    wsLabel: 'Workspace',
+    wsLabel: 'Whose spending',
     ws: { all: 'All', personal: 'Personal', household: 'Household' },
     asOfToday: 'Safe to spend and the next 14 days always show today',
     customize: 'Customize',
@@ -144,7 +146,7 @@ export const dashboard = defineNs(
       note: 'Note',
       optional: 'optional',
       date: 'Date',
-      scope: 'Workspace',
+      scope: 'Belongs to',
       save: 'Save entry',
       amountError: 'Enter an amount greater than 0',
       amountTooBig: 'The amount is too large',

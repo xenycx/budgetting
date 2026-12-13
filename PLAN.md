@@ -162,7 +162,7 @@ good `#7FD1A8`, warning `#E8B04B`, over/error `#F28B82` — always paired with a
 Easing `cubic-bezier(.2,.7,.2,1)`; card fade-up .7s with .06s stagger; Safe-to-Spend counter 1.1s ease-out-quart on change; bars/width 1.1s; line draw-in 1.2s; drawers .45s `cubic-bezier(.2,.8,.2,1)`; modal pop .3s; undo toast and agent undo 5s with a draining bar. Respect `prefers-reduced-motion`.
 
 ### 6.7 Layout
-Dashboard fits 1440×900 without scrolling: top bar → toolbar (month selector, workspace tabs, Customize, + Entry) → hero (Safe-to-Spend + chart) and budget card → recent transactions and next 14 days. All pages reflow to phone width.
+Dashboard: the core cards fit 1440×900 without scrolling: top bar → toolbar (month selector, workspace tabs, Customize, + Entry) → hero (Safe-to-Spend + chart) and budget card → recent transactions and next 14 days (lists scroll inside their cards). Smaller insight cards (this month vs last, spending calendar, top places from 1600px) follow below the fold. Navigation is a sidebar from 1200px (Home, Budgets, Income, Insights, Family, Settings, + Add expense) and a top row below that. Pages use the full width up to 2200px with 2–3 column grids; all pages reflow to phone width (375px).
 
 ## 7. Behaviour rules
 

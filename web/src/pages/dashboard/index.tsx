@@ -1,22 +1,23 @@
 // Dashboard (design/canvas/Main.dc.html): month selector + workspace tabs, Safe-to-Spend hero,
 // monthly budget, recent transactions, next 14 days, Add Entry (undo toast), Customize panel.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { LEDGER_CHANGED } from '../../api/agent'
-import { deleteTransaction, type ScopeFilter, type Transaction } from '../../api/ledger'
-import { AppShell } from '../../components'
-import { Button, EmptyState, Glass, Icon, IconButton, Tabs, formatMoney, monthLabel, usePreferences, useToast } from '../../design'
+import type { BudgetCategory } from '../../api/dashboard'
+import type { Scope, ScopeFilter } from '../../api/ledger'
+import { AppShell, useShell } from '../../components'
+import { Button, EmptyState, Glass, Icon, IconButton, Tabs, monthLabel, usePreferences } from '../../design'
 import { useI18n } from '../../i18n'
-import { AddEntryModal } from './AddEntryModal'
 import { BudgetCard, DashboardSkeleton, RecentCard, SafeCard, UpcomingCard } from './cards'
+import { InsightsRow } from './InsightsRow'
 import { CustomizeDrawer } from './CustomizeDrawer'
 import { isMonth, isScope, monthNav, scopeForTab, tbilisiMonth, tbilisiToday } from './model'
 import { useDashboard, useFxRates } from './useDashboard'
 import './dashboard.css'
 
 export default function DashboardPage() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const d = t.dashboard
   const [params, setParams] = useSearchParams()
   const monthParam = params.get('month')
@@ -25,8 +26,6 @@ export default function DashboardPage() {
   const { prefs, loaded } = usePreferences()
   const dash = useDashboard(isMonth(monthParam) ? monthParam : undefined, scope, loaded ? prefs.display_currency : undefined)
   const rates = useFxRates()
-  const { show } = useToast()
-  const [modal, setModal] = useState(false)
   const [cust, setCust] = useState(false)
   const [newId, setNewId] = useState<string | null>(null)
 
@@ -53,33 +52,17 @@ export default function DashboardPage() {
     reloadRef.current = dash.reload
   }, [dash.reload])
 
-  // The agent drawer and income page announce ledger changes; refresh the numbers.
+  // Quick-add, the agent drawer and the income page announce ledger changes; refresh the numbers
+  // and highlight a row that was just added.
   useEffect(() => {
-    const on = () => void reloadRef.current()
+    const on = (e: Event) => {
+      const tx = (e as CustomEvent<{ tx?: { id: string } }>).detail?.tx
+      setNewId(tx?.id ?? null)
+      void reloadRef.current()
+    }
     window.addEventListener(LEDGER_CHANGED, on)
     return () => window.removeEventListener(LEDGER_CHANGED, on)
   }, [])
-
-  const onSaved = useCallback(
-    (tx: Transaction) => {
-      setNewId(tx.id)
-      void reloadRef.current()
-      const signed = tx.kind === 'expense' ? -tx.amount_minor : tx.amount_minor
-      show({
-        message: (
-          <>
-            {d.toast.added} · <span className="num">{formatMoney(signed, tx.currency, locale, { signed: true })}</span>
-          </>
-        ),
-        undo: async () => {
-          await deleteTransaction(tx.id)
-          setNewId(null)
-          await reloadRef.current()
-        },
-      })
-    },
-    [d.toast.added, locale, show],
-  )
 
   const w = prefs.widgets
   const toolbar = (
@@ -109,9 +92,7 @@ export default function DashboardPage() {
           <Icon name="palette" size={15} strokeWidth={1.8} color="var(--accent)" />
           {d.customize}
         </Button>
-        <Button variant="primary" icon="plus" onClick={() => setModal(true)} aria-label={d.add} disabled={!data}>
-          {d.addShort}
-        </Button>
+        <AddButton scope={scopeForTab(scope)} categories={data?.budget.categories} disabled={!data} />
       </div>
     </>
   )
@@ -145,10 +126,11 @@ export default function DashboardPage() {
         </div>
         {(w.recent || w.upcoming) && (
           <div className="dash-rowset dash-rowset--lists">
-            {w.recent && <RecentCard data={data} newId={newId} onAdd={() => setModal(true)} index={++i} />}
+            {w.recent && <RecentWithAdd data={data} newId={newId} scope={scopeForTab(scope)} index={++i} />}
             {w.upcoming && <UpcomingCard data={data} index={++i} />}
           </div>
         )}
+        <InsightsRow data={data} index={++i} />
         {dash.error != null && (
           <p className="ui-field__error" role="alert" style={{ margin: 0 }}>
             {dash.error instanceof ApiError ? dash.error.message : t.common.error}
@@ -161,16 +143,23 @@ export default function DashboardPage() {
   return (
     <AppShell toolbar={toolbar} mainClassName="dash-main">
       {body}
-      <AddEntryModal
-        open={modal}
-        onClose={() => setModal(false)}
-        onSaved={onSaved}
-        categories={data?.budget.categories ?? []}
-        defaultCurrency={prefs.display_currency}
-        defaultScope={scopeForTab(scope)}
-        today={today}
-      />
       <CustomizeDrawer open={cust} onClose={() => setCust(false)} />
     </AppShell>
   )
+}
+
+// Rendered inside <AppShell>, so they can reach the shell's quick-add form.
+function AddButton({ scope, categories, disabled }: { scope: Scope; categories?: BudgetCategory[]; disabled?: boolean }) {
+  const { t } = useI18n()
+  const { openAdd } = useShell()
+  return (
+    <Button variant="primary" icon="plus" className="dash-add" onClick={() => openAdd({ scope, categories })} aria-label={t.dashboard.add} disabled={disabled}>
+      {t.dashboard.addShort}
+    </Button>
+  )
+}
+
+function RecentWithAdd({ data, newId, scope, index }: { data: Parameters<typeof RecentCard>[0]['data']; newId: string | null; scope: Scope; index: number }) {
+  const { openAdd } = useShell()
+  return <RecentCard data={data} newId={newId} onAdd={() => openAdd({ scope, categories: data.budget.categories })} index={index} />
 }

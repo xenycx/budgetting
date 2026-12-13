@@ -2,10 +2,10 @@
 // budget vs actual, income vs spending (6 months), savings goals.
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getBudgetVsActual, getCashflow, getPaceReport, type BudgetVsActualReport, type CashflowReport, type PaceReport } from '../../api/fx'
+import { getBudgetVsActual, getCashflow, getCategoriesByMonth, getPaceReport, type BudgetVsActualReport, type CashflowReport, type CategoriesByMonthReport, type PaceReport } from '../../api/fx'
 import { tbilisiToday } from '../../api/income'
 import { getEnvelopes, getSafeToSpend, type EnvelopesResponse, type ScopeFilter } from '../../api/ledger'
-import { BudgetVsActual, IncomeVsSpending, PaceChart, paceFromReport } from '../../charts'
+import { BudgetVsActual, CategoryMonthsChart, IncomeVsSpending, PaceChart, paceFromReport } from '../../charts'
 import { AppShell } from '../../components'
 import { addMonths, Button, dayMonth, EmptyState, Glass, IconButton, Money, monthLabel, parseYMD, Skeleton, StatusPill, Tabs, usePreferences, type Currency } from '../../design'
 import { useI18n } from '../../i18n'
@@ -18,6 +18,7 @@ interface Reports {
   pace: PaceReport
   bva: BudgetVsActualReport
   cash: CashflowReport
+  cats: CategoriesByMonthReport
 }
 
 export default function BudgetsPage() {
@@ -43,9 +44,12 @@ export default function BudgetsPage() {
   const loadEnv = useCallback(() => getEnvelopes({ period, scope }).then(setEnv), [period, scope])
   const loadReports = useCallback(
     () =>
-      Promise.all([getPaceReport({ period, scope, cur }), getBudgetVsActual({ period, scope, cur }), getCashflow({ period, scope, cur, months: 6 })]).then(([pace, bva, cash]) =>
-        setRep({ pace, bva, cash }),
-      ),
+      Promise.all([
+        getPaceReport({ period, scope, cur }),
+        getBudgetVsActual({ period, scope, cur }),
+        getCashflow({ period, scope, cur, months: 6 }),
+        getCategoriesByMonth({ months: 6, end: period, scope, cur }),
+      ]).then(([pace, bva, cash, cats]) => setRep({ pace, bva, cash, cats })),
     [period, scope, cur],
   )
   const loadAll = useCallback(() => {
@@ -167,6 +171,9 @@ export default function BudgetsPage() {
             </Glass>
             <GoalsCard />
           </div>
+          <Glass as="section" pad="md" className="in" style={{ ['--i' as string]: 5 }}>
+            {rep ? <CategoryMonthsChart report={rep.cats} height={220} /> : <Skeleton height={260} radius={10} />}
+          </Glass>
           <Glass as="section" pad="md" className="bd-rules in" style={{ ['--i' as string]: 6 }}>
             {b.rules.map((r, i) => (
               <div key={i} className="bd-rule">

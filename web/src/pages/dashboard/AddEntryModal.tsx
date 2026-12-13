@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
-import type { BudgetCategory } from '../../api/dashboard'
 import { createTransaction, type Currency, type Scope, type Transaction, type TxKind } from '../../api/ledger'
 import { AmountInput, Button, CURRENCIES, Field, Icon, Input, Modal, Segmented, categoryColor, currencySymbol } from '../../design'
 import { useI18n } from '../../i18n'
 import { buildEntry, mapApiErrors, type EntryErrors, type EntryForm } from './model'
+
+/** What the form needs from a category (dashboard budget rows and /api/categories both fit). */
+export interface EntryCategory {
+  slug: string
+  color_slot: number
+  name_ka: string
+  name_en: string
+}
 
 export interface AddEntryModalProps {
   open: boolean
   onClose: () => void
   /** Called with the created transaction (show the undo toast, refresh). */
   onSaved: (tx: Transaction) => void
-  categories: BudgetCategory[]
+  categories: EntryCategory[]
   defaultCurrency: Currency
   defaultScope: Scope
   today: string
@@ -75,7 +82,7 @@ export function AddEntryModal({ open, onClose, onSaved, categories, defaultCurre
     }
   }
 
-  const name = (c: BudgetCategory) => (locale === 'ka' ? c.name_ka : c.name_en)
+  const name = (c: EntryCategory) => (locale === 'ka' ? c.name_ka : c.name_en)
 
   return (
     <Modal open={open} onClose={onClose} title={m.title} initialFocus={amountRef} className="dash-entry">

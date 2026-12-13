@@ -32,7 +32,7 @@ export function HeroChart({ hero, metric, type, currency, title, height = 84, cl
   const range = days.length ? ` · ${dayMonth(days[0].date, t.shell).split(' ')[0]}–${dayMonth(days[days.length - 1].date, t.shell)}` : ''
   const chartTitle = title ?? (pace ? c.paceTitle : c.dailyTitle + range)
   const hover = useHoverIndex(days.length, chartTitle)
-  const gradId = useId().replace(/:/g, '')
+  const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 
   const last = days.length - 1
   let readout: string

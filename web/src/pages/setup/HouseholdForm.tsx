@@ -12,13 +12,6 @@ export interface HouseholdFormProps {
   renderFooter: (p: { saving: boolean; submit: () => void }) => ReactNode
 }
 
-/** Groups an integer with thin separators for the "stored as minor units" line. */
-function groupInt(n: number, locale: Locale): string {
-  const s = String(Math.abs(n))
-  const g = s.replace(/\B(?=(\d{3})+(?!\d))/g, locale === 'ka' ? ' ' : ',')
-  return (n < 0 ? '−' : '') + g
-}
-
 export function HouseholdForm({ mode, onSaved, renderFooter }: HouseholdFormProps) {
   const { t, locale } = useI18n()
   const s = t.setup
@@ -106,7 +99,7 @@ export function HouseholdForm({ mode, onSaved, renderFooter }: HouseholdFormProp
         />
       </div>
 
-      <Field label={s.opening} error={err ?? undefined} hint={<span className="num">{`${s.stored} ${groupInt(minor ?? 0, locale)} ${s.minorUnit[cur]}`}</span>}>
+      <Field label={s.opening} error={err ?? undefined} hint={s.openingHint}>
         <AmountInput value={opening} onChange={setOpening} currency={cur} placeholder={locale === 'ka' ? '0,00' : '0.00'} />
       </Field>
 

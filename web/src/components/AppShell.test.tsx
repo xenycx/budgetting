@@ -18,6 +18,8 @@ beforeAll(() => {
     const j = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
     if (url.includes('/api/setup/status')) return j({ needs_setup: false, household_configured: true, fake_google: true, google: {}, ai: {} })
     if (url.includes('/api/me')) return j(me)
+    if (url.includes('/api/categories'))
+      return j({ items: [{ id: 'c1', slug: 'groceries', color_slot: 1, icon: 'cart', name_ka: 'სურსათი', name_en: 'Groceries' }] })
     if (url.includes('/api/preferences')) {
       if (init?.method === 'PUT') {
         puts.push(JSON.parse(String(init.body)))
@@ -49,9 +51,11 @@ describe('AppShell', () => {
     renderShell()
     expect(await screen.findByText('page-body')).toBeTruthy()
     expect(screen.getByText('toolbar-slot')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Budgets' })).toBeTruthy()
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Members' }).getAttribute('href')).toBe('/setup?tab=members'))
+    expect(screen.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/insights')
+    expect(screen.getByRole('link', { name: 'Family' }).getAttribute('href')).toBe('/family')
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings')
   })
 
   it('Ctrl+K and the Ask button open the agent drawer', async () => {
@@ -76,6 +80,34 @@ describe('AppShell', () => {
     })
     await waitFor(() => expect(puts.some((p) => (p as { display_currency: string }).display_currency === 'USD')).toBe(true))
     expect(Object.keys(puts[0] as object).sort()).toEqual(['chart', 'display_currency', 'locale', 'theme', 'widgets'])
+  })
+})
+
+describe('AppShell quick-add and themes', () => {
+  it('the + buttons open the Add expense form with categories from /api/categories', async () => {
+    renderShell()
+    await screen.findByText('page-body')
+    const adds = screen.getAllByRole('button', { name: 'Add expense' })
+    expect(adds.length).toBe(2) // sidebar button + floating button (CSS shows one of them)
+    fireEvent.click(adds[0])
+    expect(await screen.findByRole('dialog', { name: 'Add entry' })).toBeTruthy()
+    expect(await screen.findByRole('radio', { name: /Groceries/ })).toBeTruthy()
+  })
+
+  it('theme swatches preview on hover and save on click', async () => {
+    renderShell()
+    await screen.findByText('page-body')
+    fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
+    const honey = screen.getByRole('radio', { name: 'Racha Honey' })
+    fireEvent.mouseEnter(honey)
+    expect(document.documentElement.classList.contains('th-honey')).toBe(true)
+    fireEvent.mouseLeave(honey.parentElement!)
+    expect(document.documentElement.classList.contains('th-honey')).toBe(false)
+    await act(async () => {
+      fireEvent.click(honey)
+    })
+    await waitFor(() => expect(puts.some((p) => (p as { theme: string }).theme === 'honey')).toBe(true))
+    expect(document.documentElement.classList.contains('th-honey')).toBe(true)
   })
 })
 

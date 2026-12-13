@@ -50,6 +50,11 @@ export const ICON_PATHS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   table: 'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  home: 'M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z',
+  copy: 'M9 9h10a1 1 0 011 1v10a1 1 0 01-1 1H9a1 1 0 01-1-1V10a1 1 0 011-1zM5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  shield: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
 } as const
 
 export type IconName = keyof typeof ICON_PATHS

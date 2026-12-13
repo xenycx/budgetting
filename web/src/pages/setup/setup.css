@@ -110,10 +110,6 @@
 
 /* Household page (inside AppShell) */
 .pg-title { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.5; }
-.hh-wrap { max-width: 760px; width: 100%; }
-.hh-card { gap: 18px; }
-.hh-card__title { margin: 0; font-size: 16px; font-weight: 600; }
-.hh-card__sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .hh-members { display: flex; flex-direction: column; gap: 16px; }
 .hh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .hh-row {

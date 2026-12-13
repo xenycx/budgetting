@@ -29,7 +29,7 @@ export function IncomeVsSpending({ months, currency, selected, onSelect, title, 
   const { t, locale } = useI18n()
   const c = t.shell.charts
   const label = title ?? c.ivsTitle
-  const hatchId = useId().replace(/:/g, '')
+  const hatchId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const hover = useHoverIndex(months.length, label)
   const currentIdx = months.findIndex((m) => m.is_current)
   const [own, setOwn] = useState<string | null>(null)

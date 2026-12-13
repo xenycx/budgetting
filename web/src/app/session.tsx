@@ -60,7 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await post('/auth/logout')
     } finally {
       setMe(null)
-      window.location.assign('/login')
+      window.location.assign('/')
     }
   }, [])
 

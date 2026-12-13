@@ -2,7 +2,7 @@
 // step 3 (household PUT) and the admin Members tab; login page states. Mocked API only.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { SessionProvider } from '../../app/session'
 import { I18nProvider } from '../../i18n'
 import LoginPage from '../login'
@@ -88,11 +88,20 @@ describe('Setup wizard', () => {
     expect(await screen.findByText('All set. Your dashboard is ready.')).toBeTruthy()
   })
 
-  it('members tab lists the household for the admin (ka)', async () => {
+  it('old Household links go to Family and Settings', async () => {
     mode = 'admin'
-    renderAt(<SetupPage />, '/setup?tab=members', 'ka')
-    expect(await screen.findByText('nino@example.com')).toBeTruthy()
-    expect(document.body.textContent).toMatch(/[ა-ჰ]/)
+    const routes = (
+      <Routes>
+        <Route path="/setup" element={<SetupPage />} />
+        <Route path="/family" element={<p>family-page</p>} />
+        <Route path="/settings" element={<p>settings-page</p>} />
+      </Routes>
+    )
+    renderAt(routes, '/setup?tab=members', 'ka')
+    expect(await screen.findByText('family-page')).toBeTruthy()
+    cleanup()
+    renderAt(routes, '/setup?tab=household')
+    expect(await screen.findByText('settings-page')).toBeTruthy()
   })
 })
 

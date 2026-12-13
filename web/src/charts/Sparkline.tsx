@@ -26,7 +26,7 @@ export function Sparkline({ values, title, format = String, labels, height = 28,
   const { t } = useI18n()
   const [ref, { width }] = useMeasure<HTMLDivElement>()
   const hover = useHoverIndex(values.length, title)
-  const gradId = useId().replace(/:/g, '')
+  const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const W = Math.max(1, Math.floor(width))
   const pad = 3
   const min = Math.min(0, ...values)

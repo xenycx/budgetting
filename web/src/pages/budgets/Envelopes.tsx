@@ -161,7 +161,7 @@ function EnvelopeRow({ e, locked, onChange }: { e: Envelope; locked: boolean; on
           className="bd-roll"
           aria-pressed={e.rollover}
           aria-label={e.rollover ? b.rolloverOn(name) : b.rolloverOff(name)}
-          title={b.rollover}
+          title={e.rollover ? b.rolloverOn(name) : b.rolloverOff(name)}
           disabled={locked}
           onClick={() => onChange(e, e.limit_minor, !e.rollover, true)}
         >

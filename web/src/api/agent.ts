@@ -213,6 +213,6 @@ export const undoGroup = (groupId: string) => post<GroupResult>(`/api/agent/grou
 
 /** Fired on window after the agent (or a page) changed ledger data, so open pages can refetch. */
 export const LEDGER_CHANGED = 'budgetting:ledger-changed'
-export function notifyLedgerChanged(source = 'agent') {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(LEDGER_CHANGED, { detail: { source } }))
+export function notifyLedgerChanged(source = 'agent', tx?: { id: string }) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(LEDGER_CHANGED, { detail: { source, tx } }))
 }

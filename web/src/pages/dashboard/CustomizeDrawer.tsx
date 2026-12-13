@@ -1,5 +1,6 @@
 import type { ChartMetric, ChartType, WidgetId } from '../../api/prefs'
-import { Drawer, Segmented, Switch, THEMES, showToast, usePreferences, type PrefsPatch } from '../../design'
+import { Drawer, Segmented, Switch, showToast, usePreferences, type PrefsPatch } from '../../design'
+import { ThemePicker } from '../../design/ThemePicker'
 import { useI18n } from '../../i18n'
 
 /** Customize panel: theme, hero chart metric + style, widget visibility — saved to /api/preferences. */
@@ -22,20 +23,7 @@ export function CustomizeDrawer({ open, onClose }: { open: boolean; onClose: () 
         <h3 id="cust-theme" className="cust-label">
           {c.theme}
         </h3>
-        <div className="cust-themes" role="radiogroup" aria-labelledby="cust-theme">
-          {THEMES.map((th) => {
-            const on = prefs.theme === th.id
-            return (
-              <button key={th.id} type="button" role="radio" aria-checked={on} className="cust-theme" onClick={() => save({ theme: th.id })}>
-                <span className="cust-theme__preview" style={{ background: th.preview }}>
-                  <span className="cust-theme__line" style={{ background: th.accent }} />
-                  <span className="cust-theme__dot" style={{ background: th.accent }} />
-                </span>
-                <span>{t.shell.themes[th.id]}</span>
-              </button>
-            )
-          })}
-        </div>
+        <ThemePicker labelledBy="cust-theme" />
       </section>
 
       <section className="cust-group">

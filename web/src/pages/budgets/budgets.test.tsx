@@ -55,6 +55,8 @@ beforeAll(() => {
       return j({ period, days_in_month: 31, today: `${period}-13`, budget_minor: 65000, spent_minor: 38730, days: [], budget_pace: [], forecast: { method: 'run_rate', month_end_minor: 0, points: [] }, status: 'on_pace', scope: 'household', currency: 'GEL', fx_rate_micros: 1000000 })
     if (url.includes('/api/reports/budget-vs-actual'))
       return j({ period, items: [], totals: { limit_minor: 65000, carried_minor: 0, spent_minor: 38730, available_minor: 26270, pct: 60, status: 'ok' }, scope: 'household', currency: 'GEL', fx_rate_micros: 1000000 })
+    if (url.includes('/api/reports/categories-by-month'))
+      return j({ scope: 'household', currency: 'GEL', fx_rate_micros: 1000000, months: [period], categories: [{ category_id: 'c1', slug: 'groceries', color_slot: 1, name_ka: 'სურსათი', name_en: 'Groceries', months: [{ month: period, spent_minor: 38730 }], total_minor: 38730 }], totals: [{ month: period, spent_minor: 38730 }] })
     if (url.includes('/api/reports/cashflow')) return j({ period, months: [{ period, income_minor: 450000, spending_minor: 38730, net_minor: 411270, is_past: false, is_current: true }], scope: 'household', currency: 'GEL', fx_rate_micros: 1000000 })
     if (url.includes('/api/safe-to-spend')) return j({ safe_minor: 1, funds_minor: 1, bills_minor: 0, per_day_minor: 0, days_to_payday: 3, next_payday: `${period}-25`, payday_known: true, expected_income: [], bills: [], as_of: '' })
     if (url.includes('/api/goals')) return j({ items: [] })
@@ -98,7 +100,7 @@ describe('BudgetsPage', () => {
         </MemoryRouter>
       </I18nProvider>,
     )
-    expect(await screen.findByText(locale === 'en' ? 'Groceries' : 'სურსათი')).toBeTruthy()
+    expect((await screen.findAllByText(locale === 'en' ? 'Groceries' : 'სურსათი', { selector: '.bd-row__title' })).length).toBe(1)
     await act(async () => undefined)
     expect(calls.some((c) => c.url.includes('/api/reports/pace') && c.url.includes('cur=GEL'))).toBe(true)
     expect(calls.some((c) => c.url.includes('/api/envelopes') && c.url.includes('scope=household'))).toBe(true)

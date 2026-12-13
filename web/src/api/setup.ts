@@ -103,3 +103,17 @@ export function credentialsBody(
   }
   return body.google || body.ai ? body : null
 }
+
+// ── AI settings after setup (admin; docs/api/setup-auth.md › AI settings) ──
+export interface AISettings {
+  provider: AIProvider
+  configured: boolean
+  source: ValueSource
+  model: string
+  api_key_source: ValueSource
+}
+
+export const getAISettings = () => get<AISettings>('/api/settings/ai')
+/** Omit `api_key` to keep the configured key; omit `provider` when the environment sets it. */
+export const putAISettings = (body: { provider?: AIProvider; api_key?: string; model?: string }) => put<AISettings>('/api/settings/ai', body)
+export const verifyAISettings = (body: { provider: AIProvider; api_key?: string }) => post<VerifyAIResult>('/api/settings/ai/verify', body)

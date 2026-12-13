@@ -1,11 +1,10 @@
-// /setup — wizard (Setup.dc.html) while no admin exists or the household is unfinished, and the admin's
-// Household page (/setup?tab=members | household) inside AppShell afterwards.
+// /setup — wizard (Setup.dc.html) while no admin exists or the household is unfinished. Afterwards
+// the old Household page links go to /family (?tab=members) and /settings (anything else).
 import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useSession } from '../../app/session'
 import { Spinner } from '../../design'
 import { useI18n } from '../../i18n'
-import { HouseholdPage } from './HouseholdPage'
 import { Wizard } from './Wizard'
 import './setup.css'
 
@@ -34,5 +33,5 @@ export default function SetupPage() {
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent('/setup' + (params.toString() ? '?' + params.toString() : ''))}`} replace />
   if (me.role !== 'ADMIN') return <Navigate to="/" replace />
   if (!status.household_configured || finished) return <Wizard mode="admin" initialStep={params.get('step') === '2' ? 2 : 3} onFinished={() => setFinished(true)} />
-  return <HouseholdPage tab={params.get('tab') === 'household' ? 'household' : 'members'} />
+  return <Navigate to={params.get('tab') === 'members' ? '/family' : '/settings'} replace />
 }

@@ -89,6 +89,17 @@ html[lang='en'] { --font-ui: var(--font-en); }
 .th-wine     { --accent: #E7728F; --glow: rgba(200, 60, 90, .16);  --surf: rgba(30, 19, 23, .62); }
 .th-sea      { --accent: #4FC1C9; --glow: rgba(60, 170, 180, .14); --surf: rgba(16, 25, 28, .62); }
 .th-moss     { --accent: #A8D07A; --glow: rgba(140, 190, 90, .13); --surf: rgba(21, 26, 19, .62); }
+.th-honey    { --accent: #E8C15A; --glow: rgba(232, 193, 90, .12); --surf: rgba(28, 25, 17, .62); }
+.th-plum     { --accent: #B9A0E8; --glow: rgba(150, 120, 210, .14); --surf: rgba(24, 20, 31, .62); }
+.th-river    { --accent: #7FAEE6; --glow: rgba(90, 140, 210, .14); --surf: rgba(16, 21, 30, .62); }
+.th-snow     { --accent: #D6E6F5; --glow: rgba(190, 215, 240, .10); --surf: rgba(20, 23, 28, .66); }
+/* High contrast: brighter secondary text and lines, near-opaque surfaces. */
+.th-contrast {
+  --accent: #FFFFFF; --glow: rgba(255, 255, 255, .03); --surf: rgba(14, 15, 18, .94);
+  --text-2: #F4F4F5; --muted: #D4D4D8; --dim: #B8BCC4;
+  --border: rgba(255, 255, 255, .2); --border-strong: rgba(255, 255, 255, .28); --divider: rgba(255, 255, 255, .14);
+  --fill-track: rgba(255, 255, 255, .14);
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 

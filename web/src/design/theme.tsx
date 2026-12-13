@@ -3,7 +3,7 @@
 // Signed-out pages (login/setup) get a 401/409 and silently keep the defaults.
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
-import { DEFAULT_PREFERENCES, getPreferences, putPreferences, type ChartMetric, type ChartType, type PreferencesDoc, type ThemeId, type WidgetId } from '../api/prefs'
+import { DEFAULT_PREFERENCES, getPreferences, putPreferences, setOnboarding, type ChartMetric, type ChartType, type PreferencesDoc, type ThemeId, type WidgetId } from '../api/prefs'
 
 export interface ThemeDef {
   id: ThemeId
@@ -20,6 +20,11 @@ export const THEMES: readonly ThemeDef[] = [
   { id: 'wine', accent: '#E7728F', glow: 'rgba(200,60,90,.16)', surf: 'rgba(30,19,23,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(200,60,90,0.4), transparent), #1A1013' },
   { id: 'sea', accent: '#4FC1C9', glow: 'rgba(60,170,180,.14)', surf: 'rgba(16,25,28,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(60,170,180,0.35), transparent), #0E1618' },
   { id: 'moss', accent: '#A8D07A', glow: 'rgba(140,190,90,.13)', surf: 'rgba(21,26,19,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(140,190,90,0.32), transparent), #121610' },
+  { id: 'honey', accent: '#E8C15A', glow: 'rgba(232,193,90,.12)', surf: 'rgba(28,25,17,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(232,193,90,0.32), transparent), #17140D' },
+  { id: 'plum', accent: '#B9A0E8', glow: 'rgba(150,120,210,.14)', surf: 'rgba(24,20,31,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(150,120,210,0.36), transparent), #14111A' },
+  { id: 'river', accent: '#7FAEE6', glow: 'rgba(90,140,210,.14)', surf: 'rgba(16,21,30,.62)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(90,140,210,0.36), transparent), #0E131B' },
+  { id: 'snow', accent: '#D6E6F5', glow: 'rgba(190,215,240,.10)', surf: 'rgba(20,23,28,.66)', preview: 'radial-gradient(120% 120% at 0% 0%, rgba(190,215,240,0.28), transparent), #101317' },
+  { id: 'contrast', accent: '#FFFFFF', glow: 'rgba(255,255,255,.03)', surf: 'rgba(14,15,18,.94)', preview: 'linear-gradient(#000, #000) padding-box, #000' },
 ]
 
 const THEME_KEY = 'budgetting.theme'
@@ -40,6 +45,8 @@ export interface PrefsState {
   loading: boolean
   /** True while a PUT is in flight. */
   saving: boolean
+  /** First-run guide finished or skipped (true until the server says otherwise). */
+  onboardingDone: boolean
 }
 
 function cachedTheme(): ThemeId {
@@ -56,6 +63,7 @@ let state: PrefsState = {
   loaded: false,
   loading: false,
   saving: false,
+  onboardingDone: true,
 }
 let server: PreferencesDoc | null = null
 let loadPromise: Promise<void> | null = null
@@ -69,11 +77,12 @@ function setState(next: Partial<PrefsState>) {
   listeners.forEach((l) => l())
 }
 
-export function applyTheme(theme: ThemeId) {
+export function applyTheme(theme: ThemeId, persist = true) {
   if (typeof document === 'undefined') return
   const cl = document.documentElement.classList
   for (const t of THEMES) if (t.id !== theme) cl.remove('th-' + t.id)
   cl.add('th-' + theme)
+  if (!persist) return
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {
@@ -82,6 +91,11 @@ export function applyTheme(theme: ThemeId) {
 }
 
 applyTheme(state.prefs.theme)
+
+/** Live preview: shows a theme without saving it; `null` goes back to the saved theme. */
+export function previewTheme(theme: ThemeId | null) {
+  applyTheme(theme ?? state.prefs.theme, false)
+}
 
 function strip(p: PreferencesDoc & { updated_at?: string }): PreferencesDoc {
   return { theme: p.theme, chart: { ...p.chart }, widgets: { ...p.widgets }, locale: p.locale, display_currency: p.display_currency }
@@ -104,7 +118,7 @@ export function loadPreferences(force = false): Promise<void> {
   loadPromise = getPreferences()
     .then((p) => {
       server = strip(p)
-      setState({ prefs: server, loaded: true, loading: false })
+      setState({ prefs: server, loaded: true, loading: false, onboardingDone: p.onboarding_done ?? true })
     })
     .catch((e) => {
       setState({ loading: false })
@@ -140,6 +154,18 @@ export async function updatePreferences(patch: PrefsPatch): Promise<void> {
   })
   queue = run.catch(() => undefined)
   return run
+}
+
+/** Saves the first-run guide state (optimistic). */
+export async function setOnboardingDone(done: boolean): Promise<void> {
+  const before = state.onboardingDone
+  setState({ onboardingDone: done })
+  try {
+    await setOnboarding(done)
+  } catch (e) {
+    setState({ onboardingDone: before })
+    throw e
+  }
 }
 
 export function getPreferencesSnapshot(): PrefsState {
