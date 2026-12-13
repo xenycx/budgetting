@@ -1,0 +1,37 @@
+# Builds the SPA and publishes branch `deploy` (main + built web/dist), which
+# RivetPanel compiles with plain `go build` (its build image has no Node).
+name: deploy-branch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: deploy-branch
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build web
+        run: cd web && npm ci --no-audit --no-fund && npm run build
+      - name: Check the server compiles with the embedded SPA
+        run: CGO_ENABLED=0 go build -o /tmp/app ./cmd/server
+      - name: Publish deploy branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B deploy
+          git add -f web/dist
+          git commit -q -m "deploy: ${GITHUB_SHA::7} with built web/dist"
+          git push -f origin deploy

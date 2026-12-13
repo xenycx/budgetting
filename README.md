@@ -53,27 +53,17 @@ For frontend work with hot reload: `make dev` (Go on :8080 + Vite on http://loca
 
 ## 2. Deploy on RivetPanel (budget.xenyc.ge) — the live setup
 
-No Caddy here: the panel terminates TLS and routes `budget.xenyc.ge` to the container.
-
-What exists on panel.xenyc.ge:
+No Caddy here: the panel terminates TLS and routes `budget.xenyc.ge` to the app. The panel builds straight from the public GitHub repo `xenycx/budgetting` (branch `main`).
 
 | Thing | Value |
 |---|---|
-| Stack | **Budgetting** (`72382524-cd54-472d-b6ac-68679b0d328c`), one service `app` |
-| Image | `ghcr.io/xenycx/budgetting:latest` (must be a **public** package; the panel has no registry login) |
-| Database | PostgreSQL 17 add-on on the app; the panel injects `DATABASE_URL` / `PG*` |
-| Web address | site `9440493d-…`, `https://budget.xenyc.ge` (verified via your xenyc.ge domain), port 8080, health `/healthz`, max body 25 MB |
-| Secrets | `APP_SECRETS_DIR=/secrets` (a stack volume): `APP_ENCRYPTION_KEY` and `SESSION_SECRET` are generated on first start into `/secrets/app.env` and never pass through env or logs. The panel's backups cover the volume; losing it makes sealed Google/AI credentials unreadable (re-enter them in `/setup`). |
+| Panel site | **Budgetting** (`02a1b96c-…`), kind *app*, framework Go, port 8080, health `/healthz`, max body 25 MB |
+| Build command | installs Node if missing → `cd web && npm ci && npm run build` → `go build -o app ./cmd/server` (the SPA is embedded) |
+| Database | PostgreSQL 17 add-on; the panel injects `DATABASE_URL` / `PG*` |
+| Env (non-secret) | `APP_ENV=production`, `APP_BASE_URL=https://budget.xenyc.ge`, `GOOGLE_REDIRECT_URL=https://budget.xenyc.ge/auth/google/callback`, `APP_SECRETS_DIR=/data/secrets`, `AI_PROVIDER=anthropic`, `TZ=Asia/Tbilisi` |
+| Secrets | none in env or git: `APP_ENCRYPTION_KEY` and `SESSION_SECRET` are generated on first start into `/data/secrets/app.env` (0600). The panel backs up `/data`; losing it makes sealed Google/AI credentials unreadable (re-enter them in `/setup`). |
 
-One time, make the image public (the panel can only pull public images). Either use the direct link https://github.com/users/xenycx/packages/container/budgetting/settings, or go to GitHub → your avatar → **Your profile** → **Packages** → **budgetting** → **Package settings**. Then, at the bottom of the page under **Danger Zone**, choose **Change visibility** → **Public**, type `budgetting` and confirm. Only the compiled image becomes public; the source code does not.
-
-Release a new version:
-
-```bash
-make release VERSION=0.1.1
-```
-
-That builds the image, pushes `:VERSION` and `:latest` to ghcr.io; then restart the stack on the panel (Apps → Budgetting → Restart) so it pulls `latest`. Migrations run at start.
+Deploy a new version: push to `main`, then press **Deploy** on the site in the panel (or turn on auto-deploy there). Migrations run at start.
 
 First start: open `https://budget.xenyc.ge/setup`, paste the Google OAuth client and Anthropic key (verified, stored encrypted), sign in with Google (first account = ADMIN), whitelist members, set household currency/language/opening balance.
 

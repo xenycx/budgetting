@@ -6,7 +6,7 @@ export
 SQLC_IMAGE := sqlc/sqlc:1.30.0
 GO_PKGS    := ./...
 
-.PHONY: release help dev run build web web-dev test test-go test-web vet lint gate sqlc \
+.PHONY: help dev run build web web-dev test test-go test-web vet lint gate sqlc \
         migrate-up migrate-down migrate-version migrate-check db up down logs clean env e2e
 
 help: ## list targets
@@ -65,13 +65,6 @@ gate: vet test-go migrate-check web test-web ## phase gate: everything must be g
 
 up: ## docker compose up (build)
 	docker compose up -d --build --wait
-
-IMAGE ?= ghcr.io/xenycx/budgetting
-release: ## build + push the image for RivetPanel (make release VERSION=x.y.z)
-	@test -n "$(VERSION)" || { echo "usage: make release VERSION=x.y.z"; exit 1; }
-	docker build -t $(IMAGE):$(VERSION) -t $(IMAGE):latest .
-	docker push $(IMAGE):$(VERSION)
-	docker push $(IMAGE):latest
 
 down:
 	docker compose down
