@@ -26,32 +26,44 @@ export default function SettingsPage() {
     document.title = `${s.title} · ${t.shell.brand}`
   }, [s.title, t.shell.brand])
 
+  const short = (
+    <>
+      <CalendarSection />
+      <FamilySection />
+      <Section id="set-guide" index={7} title={s.guide.title} sub={s.guide.sub}>
+        <div className="set-row-btns">
+          <Button icon="flag" onClick={() => openGuide()}>
+            {s.guide.open}
+          </Button>
+          <Button icon="repeat" onClick={() => openGuide({ restart: true })}>
+            {s.guide.restart}
+          </Button>
+        </div>
+        <p className="set-card__sub">{s.guide.restartHint}</p>
+      </Section>
+    </>
+  )
+
   return (
     <AppShell toolbar={<h1 className="pg-title">{s.title}</h1>}>
-      <div className="set-grid">
-        <Section id="set-look" index={0} title={s.look.title} sub={s.look.sub} className="set-card--look">
-          <ThemePicker labelledBy="set-look" />
-        </Section>
-        <LanguageCurrency />
-        {isAdmin && <HouseholdSection />}
-        <CalendarSection />
-        {isAdmin && <AISection />}
-        <FamilySection />
-        <Section id="set-sms" index={6} title={t.sms.title} className="set-card--wide">
-          <SmsImportPanel />
-        </Section>
-        <Section id="set-guide" index={7} title={s.guide.title} sub={s.guide.sub}>
-          <div className="set-row-btns">
-            <Button icon="flag" onClick={() => openGuide()}>
-              {s.guide.open}
-            </Button>
-            <Button icon="repeat" onClick={() => openGuide({ restart: true })}>
-              {s.guide.restart}
-            </Button>
-          </div>
-          <p className="set-card__sub">{s.guide.restartHint}</p>
-        </Section>
+      {/* Two independent columns (wide cards | forms), then the short cards in a row: no row-height holes. */}
+      <div className="set-layout">
+        <div className="set-col set-col--main">
+          <Section id="set-look" index={0} title={s.look.title} sub={s.look.sub}>
+            <ThemePicker labelledBy="set-look" />
+          </Section>
+          <Section id="set-sms" index={3} title={t.sms.title} className="set-card--sms">
+            <SmsImportPanel />
+          </Section>
+        </div>
+        <div className="set-col set-col--side">
+          <LanguageCurrency />
+          {isAdmin && <HouseholdSection />}
+          {isAdmin && <AISection />}
+          {!isAdmin && short}
+        </div>
       </div>
+      {isAdmin && <div className="set-row-cards">{short}</div>}
     </AppShell>
   )
 }
