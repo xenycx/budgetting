@@ -116,6 +116,19 @@ describe('OnboardingGuide', () => {
     expect(calls.find((c) => c.method === 'POST' && c.url.includes('/api/bills'))?.body).toEqual({ name: 'Rent', amount_minor: 120000, due_day: 1, scope: 'household' })
   })
 
+  it('an untouched Budgets step saves the suggested limits', async () => {
+    renderGuide()
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('How much money do you have now?')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Budgets/ }))
+    await within(dialog).findByText('Budgets by category')
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save and continue' }))
+    })
+    expect(calls.find((c) => c.method === 'PUT' && c.url.includes('/api/envelopes'))?.body).toEqual({ items: [{ category_id: 'c1', limit_minor: 60000, rollover: true }] })
+    expect(await within(dialog).findByText('Invite your family')).toBeTruthy()
+  })
+
   it('"Don’t show again" saves the flag; "Later" only hides it for the session', async () => {
     renderGuide()
     const dialog = await screen.findByRole('dialog')

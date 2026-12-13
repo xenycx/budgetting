@@ -1,7 +1,7 @@
 // First-run guide: a popup stepper (balance, salary, bills, budgets, family, Calendar), every step
 // skippable. Opens by itself for a new user until finished or hidden; Settings and the sidebar card
 // open it again. Progress is read from real data, so work done elsewhere counts as done.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { notifyLedgerChanged } from '../api/agent'
 import { getCalendarStatus } from '../api/calendar'
@@ -63,6 +63,8 @@ export function OnboardingGuide() {
   const [steps, setSteps] = useState<GuideStep[]>([])
   const [i, setI] = useState(0)
   const role = me?.role
+  const doneRef = useRef(onboardingDone)
+  doneRef.current = onboardingDone
 
   const refresh = useCallback(async () => {
     if (!role) return null
@@ -70,7 +72,8 @@ export function OnboardingGuide() {
     const st = buildSteps(d.facts)
     setData(d)
     setSteps(st)
-    setGuideProgress(progress(st))
+    // The sidebar card shows only while the guide is unfinished (not when reopened from Settings).
+    setGuideProgress(doneRef.current ? null : progress(st))
     return st
   }, [role])
 
@@ -157,8 +160,8 @@ function GuideModal({ steps, index, data, onIndex, onNext, onBack, onLater, onFi
   const [save, setSave] = useState<(() => Promise<boolean>) | null>(null)
 
   // Each step registers its save action; "Save and continue" runs it, "Skip" does not.
+  // (Child effects run before this component's, so each step clears its own action on unmount.)
   const register = useCallback((fn: (() => Promise<boolean>) | null) => setSave(() => fn), [])
-  useEffect(() => setSave(null), [index])
 
   const saveNext = async () => {
     if (!save) return onNext()
@@ -288,6 +291,7 @@ function BalanceStep({ data, register }: { data: Loaded; register: Register }) {
         return false
       }
     })
+    return () => register(null)
   }, [v, h, register, t.setup.invalidAmount, fail])
   return (
     <>
@@ -310,13 +314,12 @@ function BalanceStep({ data, register }: { data: Loaded; register: Register }) {
 function SalaryStep({ done, register }: { done: boolean; register: Register }) {
   const { t } = useI18n()
   const g = t.onboarding.salary
-  const { prefs } = usePreferences()
   const [source, setSource] = useState(g.sourceDefault)
   const [amount, setAmount] = useState('')
   const [day, setDay] = useState('')
   const [err, setErr] = useState<{ amount?: string; day?: string }>({})
   const fail = useSaveError()
-  const cur = prefs.display_currency
+  const cur = 'GEL' as const
   useEffect(() => {
     register(async () => {
       if (!amount.trim() && !day.trim()) return true
@@ -334,6 +337,7 @@ function SalaryStep({ done, register }: { done: boolean; register: Register }) {
         return false
       }
     })
+    return () => register(null)
   }, [source, amount, day, cur, register, g, fail])
   return (
     <>
@@ -388,6 +392,7 @@ function BillsStep({ register }: { register: Register }) {
         return false
       }
     })
+    return () => register(null)
   }, [rows, register, fail])
   return (
     <>
@@ -454,6 +459,7 @@ function BudgetsStep({ data, register }: { data: Loaded; register: Register }) {
         return false
       }
     })
+    return () => register(null)
   }, [vals, data, register, fail])
   return (
     <>

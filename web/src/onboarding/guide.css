@@ -54,6 +54,7 @@
   .guide__invite { flex-direction: column; align-items: stretch; }
   .guide__spacer { display: none; }
   .guide__foot > .ui-btn { flex: 1 1 0; min-width: 0; }
+  .guide__foot > .ui-btn--primary { order: -1; flex-basis: 100%; }
   .guide__foot > .guide__hide { order: 9; flex-basis: 100%; }
 }
 
