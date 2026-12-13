@@ -120,7 +120,7 @@ func (h *harness) user(email string, connected bool) user {
 	}
 	if connected {
 		if err := h.store.PutOAuthToken(h.ctx, u.ID, settings.OAuthToken{
-			RefreshToken: settings.NewSecret("rt-test-" + email), Scopes: strings.Join(googleauth.Scopes, " "),
+			RefreshToken: settings.NewSecret("rt-test-" + email), Scopes: strings.Join(googleauth.CalendarScopes, " "),
 		}); err != nil {
 			h.t.Fatal(err)
 		}

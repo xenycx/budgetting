@@ -25,6 +25,7 @@ type statePayload struct {
 	State    string `json:"s"`
 	Verifier string `json:"v"`
 	Next     string `json:"n,omitempty"`
+	Calendar bool   `json:"c,omitempty"` // "Connect Google Calendar" flow
 	Exp      int64  `json:"e"`
 }
 

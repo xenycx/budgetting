@@ -14,11 +14,28 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
-// CalendarScope is the only non-identity scope the app requests.
+// CalendarScope is the only non-identity scope the app requests. Google treats
+// it as sensitive (unverified-app warning), so it is never asked at sign-in:
+// users opt in via /auth/google/login?calendar=1 ("Connect Google Calendar").
 const CalendarScope = "https://www.googleapis.com/auth/calendar.events"
 
-// Scopes requested at sign-in (PLAN.md §5).
-var Scopes = []string{"openid", "email", "profile", CalendarScope}
+// SignInScopes are requested at sign-in: identity only, no warning screen.
+var SignInScopes = []string{"openid", "email", "profile"}
+
+// CalendarScopes are requested when the user connects Google Calendar.
+var CalendarScopes = []string{"openid", "email", "profile", CalendarScope}
+
+// HasCalendarScope reports whether a space-separated scope string grants Calendar.
+func HasCalendarScope(scopes string) bool {
+	for _, sc := range strings.Fields(scopes) {
+		if sc == CalendarScope {
+			return true
+		}
+	}
+	return false
+}
+
+func wantsCalendar(scopes []string) bool { return HasCalendarScope(strings.Join(scopes, " ")) }
 
 // Client is the OAuth client configuration resolved per request (credentials
 // may be saved by the setup wizard after boot). Secret must never be logged.
@@ -26,6 +43,15 @@ type Client struct {
 	ID          string
 	Secret      string
 	RedirectURL string
+	// Scopes to request; empty means SignInScopes.
+	Scopes []string
+}
+
+func (c Client) scopes() []string {
+	if len(c.Scopes) == 0 {
+		return SignInScopes
+	}
+	return c.Scopes
 }
 
 // String never reveals the secret.
@@ -39,7 +65,7 @@ func (c Client) config(endpoint oauth2.Endpoint) *oauth2.Config {
 		ClientID:     c.ID,
 		ClientSecret: c.Secret,
 		RedirectURL:  c.RedirectURL,
-		Scopes:       Scopes,
+		Scopes:       c.scopes(),
 		Endpoint:     endpoint,
 	}
 }
@@ -89,9 +115,18 @@ func (p *GoogleProvider) ctx(ctx context.Context) context.Context {
 }
 
 func (p *GoogleProvider) AuthCodeURL(c Client, state, verifier string) string {
+	if wantsCalendar(c.scopes()) {
+		// Offline access for background sync; consent so Google re-issues a
+		// refresh token; keep any scopes granted earlier.
+		return c.config(p.Endpoint).AuthCodeURL(state,
+			oauth2.AccessTypeOffline,
+			oauth2.SetAuthURLParam("prompt", "consent"),
+			oauth2.SetAuthURLParam("include_granted_scopes", "true"),
+			oauth2.S256ChallengeOption(verifier),
+		)
+	}
 	return c.config(p.Endpoint).AuthCodeURL(state,
-		oauth2.AccessTypeOffline,
-		oauth2.SetAuthURLParam("prompt", "consent"),
+		oauth2.SetAuthURLParam("prompt", "select_account"),
 		oauth2.S256ChallengeOption(verifier),
 	)
 }

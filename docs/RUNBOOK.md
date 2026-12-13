@@ -115,7 +115,7 @@ In the [Google Cloud console](https://console.cloud.google.com/):
 2. Open **Google Auth Platform** (the first visit asks you to *Get started*):
    - **Branding** — app name, user support email, developer contact email.
    - **Audience** — user type *External* (or *Internal* for a Workspace organisation). While the publishing status is *Testing*, add every household member under **Test users**.
-   - **Data Access** — *Add or remove scopes*: `openid`, `.../auth/userinfo.email` (`email`), `.../auth/userinfo.profile` (`profile`) and `https://www.googleapis.com/auth/calendar.events`.
+   - **Data Access** — *Add or remove scopes*: `openid`, `.../auth/userinfo.email` (`email`), `.../auth/userinfo.profile` (`profile`) and `https://www.googleapis.com/auth/calendar.events` (asked only when a user clicks *Connect Google Calendar*, not at sign-in).
    - **Clients** — *Create client* → application type **Web application** → **Authorized redirect URIs**: `https://<domain>/auth/google/callback`, exactly the value of `GOOGLE_REDIRECT_URL` (the setup wizard shows the value it expects; locally `http://localhost:8080/auth/google/callback`).
 3. Put the client ID/secret in `.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) or paste them into `/setup` step 1, which verifies them against Google before saving.
 4. Push notifications for calendar changes need a public `https://` `APP_BASE_URL`; without it the app polls every 15 minutes.
@@ -190,7 +190,7 @@ Security model: sessions are random tokens (only SHA-256 stored), `HttpOnly`/`Sa
 
 - **`/setup` keeps returning 409** — an admin already exists; setup credentials can only be changed before the first sign-in (or edit `.env`).
 - **`/login?error=not_invited`** — the admin must add that Google email under Members.
-- **`calendar_not_connected`** — sign out and in again so Google grants `calendar.events` and a refresh token.
+- **`calendar_not_connected`** — open the account menu → **Connect Google Calendar**. Sign-in itself never asks for Calendar (so there is no unverified-app warning); each user connects Calendar once, and only they see Google's warning for that step.
 - **`ai_not_configured`** — no API key in `.env` or the wizard (or set `AI_PROVIDER=fake`).
 - **Rates show yesterday** — NBG publishes around 17:00 for the next day; weekends reuse the last official rate.
 - Logs: `docker compose logs -f app` (JSON, no secrets or tokens are logged).

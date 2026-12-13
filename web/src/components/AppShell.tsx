@@ -1,7 +1,8 @@
 // App shell: top bar (brand, nav, agent trigger ⌘K, display currency, language, user menu),
 // optional toolbar row, main column, ambient glow, agent drawer and the toast host.
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
+import { getCalendarStatus } from '../api/calendar'
 import { AgentDrawer, useAgentHotkey } from '../agent'
 import { useSession } from '../app/session'
 import type { Currency } from '../design/money'
@@ -42,6 +43,7 @@ export function AppShell({ toolbar, children, mainClassName }: AppShellProps) {
   const openAgent = useCallback(() => setAgentOpen(true), [])
   const closeAgent = useCallback(() => setAgentOpen(false), [])
   useAgentHotkey(openAgent)
+  useCalendarResult()
   const ctx = useMemo(() => ({ openAgent, closeAgent, agentOpen }), [openAgent, closeAgent, agentOpen])
 
   return (
@@ -152,6 +154,57 @@ function CurrencyToggle({ className }: { className?: string }) {
   )
 }
 
+// "Connect Google Calendar": sign-in asks Google for identity only (no
+// unverified-app warning); Calendar access is a separate, optional consent.
+function CalendarItem() {
+  const { t } = useI18n()
+  const location = useLocation()
+  const [connected, setConnected] = useState<boolean | null>(null)
+  useEffect(() => {
+    let live = true
+    getCalendarStatus()
+      .then((st) => live && setConnected(st.connected))
+      .catch(() => live && setConnected(false))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (connected === null) return null
+  if (connected) {
+    return (
+      <div className="ui-menu__item dim" role="menuitem" aria-disabled="true">
+        <Icon name="check" size={15} />
+        {t.shell.calendar.connected}
+      </div>
+    )
+  }
+  const next = location.pathname + location.search
+  return (
+    <a className="ui-menu__item" role="menuitem" href={'/auth/google/login?calendar=1&next=' + encodeURIComponent(next)}>
+      <Icon name="calendar" size={15} />
+      {t.shell.calendar.connect}
+    </a>
+  )
+}
+
+// Shows the result of the Calendar consent (?calendar=connected|denied) once.
+function useCalendarResult() {
+  const { t } = useI18n()
+  const [params, setParams] = useSearchParams()
+  const result = params.get('calendar')
+  useEffect(() => {
+    if (result !== 'connected' && result !== 'denied') return
+    showToast(
+      result === 'connected'
+        ? { message: t.shell.calendar.done }
+        : { message: t.shell.calendar.denied, tone: 'warn', durationMs: 8000 },
+    )
+    const next = new URLSearchParams(params)
+    next.delete('calendar')
+    setParams(next, { replace: true })
+  }, [result]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function UserMenu() {
   const { t } = useI18n()
   const { me, logout } = useSession()
@@ -191,6 +244,7 @@ function UserMenu() {
             <CurrencyToggle />
           </div>
           <div className="ui-menu__sep" />
+          <CalendarItem />
           {me.role === 'ADMIN' && (
             <Link className="ui-menu__item" role="menuitem" to="/setup?tab=members" onClick={() => setOpen(false)}>
               <Icon name="users" size={15} />

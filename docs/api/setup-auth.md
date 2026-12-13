@@ -201,7 +201,7 @@ Seals (AES-256-GCM) and stores credentials in one transaction; writes an audit r
 ### GET /auth/google/login — public
 
 Query: `next` (optional, relative path such as `/budgets?month=2026-12`; absolute or `//host` URLs, `/auth/*` and `/login` are ignored).
-Redirects (302) to Google's consent screen with scopes `openid email profile https://www.googleapis.com/auth/calendar.events`, `access_type=offline`, `prompt=consent`, PKCE S256 and a random `state`. State, PKCE verifier and `next` are kept sealed in the HttpOnly cookie `oauth_state` (path `/auth`, 10 minutes).
+Redirects (302) to Google's consent screen. Sign-in asks for identity only: scopes `openid email profile`, `prompt=select_account`, no offline access, so Google shows no unverified-app warning. With `?calendar=1` ("Connect Google Calendar") it asks for `openid email profile https://www.googleapis.com/auth/calendar.events` with `access_type=offline`, `prompt=consent` and `include_granted_scopes=true`; the callback then redirects to `next` with `?calendar=connected` or `?calendar=denied` (also when the user declines). Both use PKCE S256 and a random `state`. State, PKCE verifier and `next` are kept sealed in the HttpOnly cookie `oauth_state` (path `/auth`, 10 minutes).
 No credentials configured (and not fake mode) → `302 /login?error=not_configured`.
 
 ### GET /auth/google/callback — public (Google redirects here)
@@ -213,7 +213,7 @@ Verifies `state` against the cookie (cookie is cleared in every case), exchanges
 3. else email on the whitelist → user created as **MEMBER** (the whitelist row stays);
 4. else → `/login?error=not_invited`, nothing is created.
 
-The refresh token is stored sealed with the granted scopes and expiry (the previous refresh token is kept if Google sends none). Then the session starts and the browser is redirected:
+Only tokens that grant `calendar.events` are stored (sealed, with scopes and expiry); a plain sign-in never replaces a stored Calendar token, and the previous refresh token is kept if Google sends none. Then the session starts and the browser is redirected:
 ADMIN while household setup is unfinished → `/setup?step=3`; otherwise `next` or `/`. Errors → `/login?error=<code>` (table above).
 
 ### Development only: fake Google (`GOOGLE_FAKE=1`)

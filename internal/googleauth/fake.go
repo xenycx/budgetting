@@ -34,6 +34,7 @@ type fakeCode struct {
 	Email     string `json:"e"`
 	Name      string `json:"n"`
 	Challenge string `json:"c,omitempty"`
+	Scope     string `json:"s,omitempty"`
 }
 
 func encodeFake(v fakeCode) string {
@@ -53,10 +54,11 @@ func decodeFake(s string) (fakeCode, error) {
 	return v, nil
 }
 
-func (FakeProvider) AuthCodeURL(_ Client, state, verifier string) string {
+func (FakeProvider) AuthCodeURL(c Client, state, verifier string) string {
 	return "/auth/fake/consent?" + url.Values{
 		"state":          {state},
 		"code_challenge": {oauth2.S256ChallengeFromVerifier(verifier)},
+		"scope":          {strings.Join(c.scopes(), " ")},
 	}.Encode()
 }
 
@@ -74,7 +76,11 @@ func (FakeProvider) Exchange(_ context.Context, _ Client, code, verifier string)
 		TokenType:    "Bearer",
 		Expiry:       time.Now().Add(time.Hour),
 	}
-	return tok.WithExtra(map[string]any{"scope": strings.Join(Scopes, " ")}), nil
+	scope := fc.Scope
+	if scope == "" {
+		scope = strings.Join(SignInScopes, " ")
+	}
+	return tok.WithExtra(map[string]any{"scope": scope}), nil
 }
 
 func (FakeProvider) UserInfo(_ context.Context, _ Client, tok *oauth2.Token) (Identity, error) {
@@ -111,6 +117,8 @@ var fakeConsentTmpl = template.Must(template.New("consent").Parse(`<!doctype htm
 <form method="post" action="/auth/fake/consent">
 <input type="hidden" name="state" value="{{.State}}">
 <input type="hidden" name="code_challenge" value="{{.Challenge}}">
+<input type="hidden" name="scope" value="{{.Scope}}">
+<p style="color:#A1A1AA;margin:0 0 12px;font-size:12px">Scopes: {{.Scope}}</p>
 <label style="display:block;margin-bottom:12px">Email<br>
 <input name="email" type="email" required value="{{.Email}}" autocomplete="off" style="width:100%;box-sizing:border-box;height:40px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:#FAFAFA"></label>
 <label style="display:block;margin-bottom:18px">Name<br>
@@ -120,17 +128,18 @@ var fakeConsentTmpl = template.Must(template.New("consent").Parse(`<!doctype htm
 </form></main></body></html>`))
 
 type fakeConsentView struct {
-	State, Challenge, Email, Name, Error string
+	State, Challenge, Scope, Email, Name, Error string
 }
 
 func (s *Service) fakeConsentPage(c *gin.Context) {
-	s.renderFakeConsent(c, http.StatusOK, fakeConsentView{State: c.Query("state"), Challenge: c.Query("code_challenge")})
+	s.renderFakeConsent(c, http.StatusOK, fakeConsentView{State: c.Query("state"), Challenge: c.Query("code_challenge"), Scope: c.Query("scope")})
 }
 
 func (s *Service) fakeConsentSubmit(c *gin.Context) {
 	v := fakeConsentView{
 		State:     c.PostForm("state"),
 		Challenge: c.PostForm("code_challenge"),
+		Scope:     c.PostForm("scope"),
 		Email:     strings.ToLower(strings.TrimSpace(c.PostForm("email"))),
 		Name:      strings.TrimSpace(c.PostForm("name")),
 	}
@@ -139,7 +148,7 @@ func (s *Service) fakeConsentSubmit(c *gin.Context) {
 		s.renderFakeConsent(c, http.StatusUnprocessableEntity, v)
 		return
 	}
-	code := encodeFake(fakeCode{Email: v.Email, Name: v.Name, Challenge: v.Challenge})
+	code := encodeFake(fakeCode{Email: v.Email, Name: v.Name, Challenge: v.Challenge, Scope: v.Scope})
 	c.Redirect(http.StatusSeeOther, "/auth/google/callback?"+url.Values{"code": {code}, "state": {v.State}}.Encode())
 }
 

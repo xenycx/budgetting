@@ -35,7 +35,7 @@ const CodeNotConnected = "calendar_not_connected"
 
 var (
 	// ErrNotConnected: no stored Google token, or Google refused it.
-	ErrNotConnected = httpapi.NewError(http.StatusConflict, CodeNotConnected, "Google Calendar is not connected; sign in with Google again")
+	ErrNotConnected = httpapi.NewError(http.StatusConflict, CodeNotConnected, "Google Calendar is not connected; connect it from your account menu")
 	errUpstream     = httpapi.NewError(http.StatusBadGateway, httpapi.CodeUpstream, "Google Calendar request failed")
 	errConflict     = httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, "the event changed in Google Calendar; reload and try again")
 	// ErrPushUnavailable: push channels need an https APP_BASE_URL.

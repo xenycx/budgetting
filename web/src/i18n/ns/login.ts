@@ -26,7 +26,7 @@ export const login = defineNs(
     asks: 'ქისა Google-ს სთხოვს:',
     scopes: [
       { title: 'სახელსა და ელფოსტას', why: 'ოჯახის სიასთან შესადარებლად.' },
-      { title: 'Google Calendar-ის ღონისძიებებს', why: 'calendar.events — ბილეთების ღონისძიებების დასამატებლად და ხარჯთან დასაკავშირებლად.' },
+      { title: 'Google Calendar — მხოლოდ თქვენი თანხმობით', why: 'შესვლისას არ ითხოვს. თუ გინდათ, მოგვიანებით დააკავშირეთ ანგარიშის მენიუდან.' },
       { title: 'სხვას არაფერს', why: 'Gmail, Drive და კონტაქტები არ გამოიყენება.' },
     ],
     legal: 'ტოკენები და საიდუმლო მონაცემები ინახება დაშიფრული (AES-256-GCM).',
@@ -74,7 +74,7 @@ export const login = defineNs(
     asks: 'Qisa will ask Google for:',
     scopes: [
       { title: 'Your name and email', why: 'To match you against the household list.' },
-      { title: 'Google Calendar events', why: 'calendar.events, to add ticket events and link them to expenses.' },
+      { title: 'Google Calendar — only if you choose', why: 'Not asked at sign-in. Connect it later from the account menu if you want.' },
       { title: 'Nothing else', why: 'No Gmail, Drive or contacts access.' },
     ],
     legal: 'Tokens and secrets are stored encrypted (AES-256-GCM).',

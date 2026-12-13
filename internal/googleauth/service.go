@@ -132,6 +132,22 @@ func (s *Service) fail(c *gin.Context, code string, err error) {
 }
 
 // describeErr keeps provider response bodies out of logs.
+func orRoot(p string) string {
+	if p == "" {
+		return "/"
+	}
+	return p
+}
+
+// withQuery appends k=v to a same-site path that may already have a query.
+func withQuery(p, k, v string) string {
+	sep := "?"
+	if strings.Contains(p, "?") {
+		sep = "&"
+	}
+	return p + sep + url.QueryEscape(k) + "=" + url.QueryEscape(v)
+}
+
 func describeErr(err error) string {
 	var re *oauth2.RetrieveError
 	if errors.As(err, &re) {
@@ -158,7 +174,11 @@ func (s *Service) login(c *gin.Context) {
 		State:    crypto.RandomToken(24),
 		Verifier: oauth2.GenerateVerifier(),
 		Next:     safeNext(c.Query("next")),
+		Calendar: c.Query("calendar") == "1",
 		Exp:      s.clock.Now().Add(stateTTL).Unix(),
+	}
+	if p.Calendar {
+		cl.Scopes = CalendarScopes
 	}
 	if err := s.setState(c, p); err != nil {
 		s.fail(c, ErrCodeOAuthFailed, err)
@@ -174,6 +194,12 @@ func (s *Service) callback(c *gin.Context) {
 	s.clearState(c)
 
 	if e := c.Query("error"); e != "" {
+		if e == "access_denied" && haveState && st.Calendar {
+			// Declining Calendar keeps the user signed in; tell the page.
+			c.Header("Cache-Control", "no-store")
+			c.Redirect(http.StatusFound, withQuery(orRoot(st.Next), "calendar", "denied"))
+			return
+		}
 		if e == "access_denied" {
 			s.fail(c, ErrCodeDenied, nil)
 		} else {
@@ -237,11 +263,14 @@ func (s *Service) callback(c *gin.Context) {
 		s.fail(c, ErrCodeOAuthFailed, err)
 		return
 	}
-	dest := st.Next
-	if dest == "" {
-		dest = "/"
-	}
-	if res.user.Role == auth.RoleAdmin && !res.householdDone {
+	dest := orRoot(st.Next)
+	if st.Calendar {
+		status := "connected"
+		if !res.calendarGranted {
+			status = "denied" // signed in, but the Calendar box was unticked
+		}
+		dest = withQuery(dest, "calendar", status)
+	} else if res.user.Role == auth.RoleAdmin && !res.householdDone {
 		dest = "/setup?step=3"
 	}
 	c.Header("Cache-Control", "no-store")
@@ -249,10 +278,11 @@ func (s *Service) callback(c *gin.Context) {
 }
 
 type signInResult struct {
-	user          dbq.User
-	created       bool
-	createdAdmin  bool
-	householdDone bool
+	calendarGranted bool
+	user            dbq.User
+	created         bool
+	createdAdmin    bool
+	householdDone   bool
 }
 
 // signIn decides who the identity is in one transaction under an advisory lock:
@@ -326,6 +356,8 @@ func (s *Service) signIn(ctx context.Context, id Identity, tok *oauth2.Token) (s
 			}
 		}
 		res.user = user
+		granted, _ := tok.Extra("scope").(string)
+		res.calendarGranted = HasCalendarScope(granted)
 		return s.storeToken(ctx, s.settings.WithTx(tx), user.ID, tok)
 	})
 	return res, err
@@ -420,11 +452,16 @@ func (s *Service) updateProfile(ctx context.Context, q *dbq.Queries, u dbq.User,
 	return q.UpdateUserProfile(ctx, dbq.UpdateUserProfileParams{ID: u.ID, Name: name, AvatarUrl: avatar, Email: email})
 }
 
-// storeToken seals the user's tokens. When Google sends no new refresh token
-// the stored one is kept; with neither, nothing is stored (sign-in proceeds).
+// storeToken seals the user's tokens. Only Calendar grants are stored: a plain
+// sign-in (identity scopes) never replaces a stored Calendar token. When
+// Google sends no new refresh token the stored one is kept; with neither,
+// nothing is stored (sign-in proceeds).
 func (s *Service) storeToken(ctx context.Context, st *settings.Store, userID uuid.UUID, tok *oauth2.Token) error {
 	refresh := tok.RefreshToken
 	scopes, _ := tok.Extra("scope").(string)
+	if scopes != "" && !HasCalendarScope(scopes) {
+		return nil
+	}
 	if refresh == "" || scopes == "" {
 		old, ok, err := st.GetOAuthToken(ctx, userID)
 		if err != nil {

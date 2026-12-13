@@ -114,7 +114,7 @@ After either one, open `https://<domain>/setup`. Paste your Google OAuth client 
 
 What you need to bring:
 
-- **Google OAuth client.** In Google Auth Platform, set up Branding, Audience (add household members as test users), Data Access (`openid`, `email`, `profile`, `calendar.events`) and Clients (Web application). Redirect URI: `https://<domain>/auth/google/callback`. Also enable the Google Calendar API. Step by step: [runbook §3](docs/RUNBOOK.md#3-what-you-need-to-supply).
+- **Google OAuth client.** In Google Auth Platform, set up Branding, Audience (publish the app; sign-in needs no review because it only asks for name and email), Data Access (`openid`, `email`, `profile`, plus `calendar.events` for the optional *Connect Google Calendar*) and Clients (Web application). Redirect URI: `https://<domain>/auth/google/callback`. Also enable the Google Calendar API. Step by step: [runbook §3](docs/RUNBOOK.md#3-what-you-need-to-supply).
 - **Anthropic API key** for the assistant. The default model is `claude-opus-5-5`; override it with `AI_MODEL`.
 - Nothing for exchange rates. NBG's feed is public.
 

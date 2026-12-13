@@ -37,15 +37,18 @@ type scripted struct {
 	challenges map[string]string // state → S256 challenge
 	verifiers  []string
 	refreshed  *oauth2.Token // returned by TokenSource when set
+	grant      string        // scope string Exchange reports; default CalendarScopes
+	requested  []string      // scopes of the last AuthCodeURL call
 }
 
 func newScripted() *scripted {
 	return &scripted{ids: map[string]Identity{}, noRefresh: map[string]bool{}, challenges: map[string]string{}}
 }
 
-func (p *scripted) AuthCodeURL(_ Client, state, verifier string) string {
+func (p *scripted) AuthCodeURL(c Client, state, verifier string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.requested = c.scopes()
 	p.challenges[state] = oauth2.S256ChallengeFromVerifier(verifier)
 	return "https://accounts.example.test/o/oauth2/auth?state=" + url.QueryEscape(state)
 }
@@ -64,7 +67,11 @@ func (p *scripted) Exchange(_ context.Context, c Client, code, verifier string) 
 	if !p.noRefresh[code] {
 		t.RefreshToken = "rt-" + code
 	}
-	return t.WithExtra(map[string]any{"scope": strings.Join(Scopes, " ")}), nil
+	grant := p.grant
+	if grant == "" {
+		grant = strings.Join(CalendarScopes, " ")
+	}
+	return t.WithExtra(map[string]any{"scope": grant}), nil
 }
 
 func (p *scripted) UserInfo(_ context.Context, _ Client, tok *oauth2.Token) (Identity, error) {
@@ -533,8 +540,27 @@ func TestFakeProviderFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Plain sign-in stores no token (identity scopes only)…
+	if _, ok, err := h.store.GetOAuthToken(ctx, user.ID); err != nil || ok {
+		t.Fatalf("sign-in stored a token: ok=%v err=%v", ok, err)
+	}
+	// …"Connect Google Calendar" does.
+	rec = h.do(http.MethodGet, "/auth/google/login?calendar=1&next=%2F", nil, cookies)
+	loc = rec.Header().Get("Location")
+	cookies = jar(cookies, rec)
+	u, _ = url.Parse(loc)
+	if !strings.Contains(u.Query().Get("scope"), CalendarScope) {
+		t.Fatalf("calendar consent scope: %q", u.Query().Get("scope"))
+	}
+	form = url.Values{
+		"state": {u.Query().Get("state")}, "code_challenge": {u.Query().Get("code_challenge")}, "scope": {u.Query().Get("scope")},
+		"email": {"dev@example.com"}, "name": {"Dev User"},
+	}
+	post = h.do(http.MethodPost, "/auth/fake/consent", strings.NewReader(form.Encode()), cookies)
+	rec = h.do(http.MethodGet, post.Header().Get("Location"), nil, cookies)
+	wantRedirect(t, rec, "/?calendar=connected")
 	tok, ok, err := h.store.GetOAuthToken(ctx, user.ID)
-	if err != nil || !ok || !strings.HasPrefix(tok.RefreshToken.Reveal(), "fake-refresh-") {
+	if err != nil || !ok || !strings.HasPrefix(tok.RefreshToken.Reveal(), "fake-refresh-") || !HasCalendarScope(tok.Scopes) {
 		t.Fatalf("fake refresh token not stored: ok=%v err=%v", ok, err)
 	}
 	ts, err := h.svc.TokenSource(ctx, user.ID)
@@ -617,11 +643,21 @@ func TestGoogleProviderAgainstLocalServer(t *testing.T) {
 	cl := Client{ID: "id", Secret: "sec", RedirectURL: "http://localhost/cb"}
 
 	v := oauth2.GenerateVerifier()
+	// Sign-in: identity scopes only, no offline access (no unverified-app warning).
 	au, _ := url.Parse(p.AuthCodeURL(cl, "st", v))
 	qv := au.Query()
-	if qv.Get("access_type") != "offline" || qv.Get("prompt") != "consent" || qv.Get("code_challenge_method") != "S256" ||
-		qv.Get("code_challenge") != oauth2.S256ChallengeFromVerifier(v) || !strings.Contains(qv.Get("scope"), CalendarScope) {
-		t.Fatalf("auth url: %s", au)
+	if qv.Get("access_type") != "" || qv.Get("prompt") != "select_account" || qv.Get("code_challenge_method") != "S256" ||
+		qv.Get("code_challenge") != oauth2.S256ChallengeFromVerifier(v) || strings.Contains(qv.Get("scope"), CalendarScope) {
+		t.Fatalf("sign-in auth url: %s", au)
+	}
+	// Connect Calendar: calendar scope, offline, consent, incremental.
+	calCl := cl
+	calCl.Scopes = CalendarScopes
+	au, _ = url.Parse(p.AuthCodeURL(calCl, "st", v))
+	qv = au.Query()
+	if qv.Get("access_type") != "offline" || qv.Get("prompt") != "consent" || qv.Get("include_granted_scopes") != "true" ||
+		!strings.Contains(qv.Get("scope"), CalendarScope) {
+		t.Fatalf("calendar auth url: %s", au)
 	}
 	tok, err := p.Exchange(context.Background(), cl, "code", v)
 	if err != nil || tok.RefreshToken != "RT" || gotVerifier != v || tok.Extra("scope") != "openid email" {
@@ -631,6 +667,70 @@ func TestGoogleProviderAgainstLocalServer(t *testing.T) {
 	if err != nil || id != (Identity{Sub: "123", Email: "a@example.com", EmailVerified: true, Name: "A", Picture: "p"}) {
 		t.Fatalf("userinfo: %+v %v", id, err)
 	}
+}
+
+func TestCalendarConnectIsSeparateFromSignIn(t *testing.T) {
+	h := newHarness(t, false, googleEnv)
+	ctx := context.Background()
+
+	// Plain sign-in asks for identity scopes only and stores no token.
+	h.prov.grant = strings.Join(SignInScopes, " ")
+	rec, cookies := h.signIn("s1", ident("admin@example.com"), "/")
+	if rec.Code != http.StatusFound {
+		t.Fatalf("sign-in %d", rec.Code)
+	}
+	if strings.Contains(strings.Join(h.prov.requested, " "), CalendarScope) {
+		t.Fatalf("sign-in requested %v", h.prov.requested)
+	}
+	u, err := h.q.GetUserByEmail(ctx, "admin@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := h.store.GetOAuthToken(ctx, u.ID); ok {
+		t.Fatal("identity-only sign-in stored a token")
+	}
+
+	connect := func(next string) (map[string]string, string) {
+		rec := h.do(http.MethodGet, "/auth/google/login?calendar=1&next="+url.QueryEscape(next), nil, cookies)
+		if rec.Code != http.StatusFound {
+			t.Fatalf("connect login %d", rec.Code)
+		}
+		loc, _ := url.Parse(rec.Header().Get("Location"))
+		return jar(cookies, rec), loc.Query().Get("state")
+	}
+
+	// Connect Calendar → token stored with the calendar scope, back to next.
+	h.prov.grant = strings.Join(CalendarScopes, " ")
+	h.prov.ids["c1"] = ident("admin@example.com")
+	ck, state := connect("/budgets")
+	if !strings.Contains(strings.Join(h.prov.requested, " "), CalendarScope) {
+		t.Fatalf("connect requested %v", h.prov.requested)
+	}
+	cb := h.do(http.MethodGet, "/auth/google/callback?"+url.Values{"state": {state}, "code": {"c1"}}.Encode(), nil, ck)
+	wantRedirect(t, cb, "/budgets?calendar=connected")
+	tok, ok, err := h.store.GetOAuthToken(ctx, u.ID)
+	if err != nil || !ok || tok.RefreshToken.Reveal() != "rt-c1" || !HasCalendarScope(tok.Scopes) {
+		t.Fatalf("calendar token: %+v ok=%v err=%v", tok, ok, err)
+	}
+
+	// A later plain sign-in keeps the Calendar token.
+	h.prov.grant = strings.Join(SignInScopes, " ")
+	h.signIn("s2", ident("admin@example.com"), "/")
+	tok, ok, _ = h.store.GetOAuthToken(ctx, u.ID)
+	if !ok || tok.RefreshToken.Reveal() != "rt-c1" || !HasCalendarScope(tok.Scopes) {
+		t.Fatalf("plain sign-in replaced the calendar token: %+v", tok)
+	}
+
+	// Calendar box unticked → signed in, told it was denied.
+	h.prov.ids["c2"] = ident("admin@example.com")
+	ck, state = connect("/")
+	cb = h.do(http.MethodGet, "/auth/google/callback?"+url.Values{"state": {state}, "code": {"c2"}}.Encode(), nil, ck)
+	wantRedirect(t, cb, "/?calendar=denied")
+
+	// Declined on Google's screen → back to the page, not the login error.
+	ck, state = connect("/income")
+	cb = h.do(http.MethodGet, "/auth/google/callback?"+url.Values{"state": {state}, "error": {"access_denied"}}.Encode(), nil, ck)
+	wantRedirect(t, cb, "/income?calendar=denied")
 }
 
 func TestSafeNext(t *testing.T) {
