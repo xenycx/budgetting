@@ -447,3 +447,269 @@ func TestHTTPVerifiersAgainstLocalServer(t *testing.T) {
 		t.Fatalf("anthropic bad: %d %v", s, err)
 	}
 }
+
+func TestAISettingsGetNeverLeaksKey(t *testing.T) {
+	h := newHarness(t, config.Config{})
+	ctx := context.Background()
+	admin := h.user("admin@example.com", "ADMIN")
+	member := h.user("member@example.com", "MEMBER")
+
+	rec := h.do(http.MethodGet, "/api/settings/ai", "", &admin)
+	wantStatus(t, rec, http.StatusOK)
+	if got := decode[AISettings](t, rec); got != (AISettings{Provider: "anthropic"}) {
+		t.Fatalf("fresh: %+v", got)
+	}
+
+	if err := h.store.Put(ctx, settings.KeyAIAPIKey, "sk-ant-SECRETVALUE-1234"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.Put(ctx, settings.KeyAIModel, "claude-opus-5-5"); err != nil {
+		t.Fatal(err)
+	}
+	rec = h.do(http.MethodGet, "/api/settings/ai", "", &admin)
+	wantStatus(t, rec, http.StatusOK)
+	body := rec.Body.String()
+	for _, frag := range []string{"sk-ant", "SECRETVALUE", "1234"} {
+		if strings.Contains(body, frag) {
+			t.Fatalf("key fragment %q leaked: %s", frag, body)
+		}
+	}
+	got := decode[AISettings](t, rec)
+	if got != (AISettings{Provider: "anthropic", Configured: true, Source: "db", Model: "claude-opus-5-5", APIKeySource: "db"}) {
+		t.Fatalf("db: %+v", got)
+	}
+	var keys map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &keys)
+	if len(keys) != 5 {
+		t.Fatalf("unexpected keys: %v", keys)
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("missing no-store")
+	}
+
+	// Env key: source env, still no value.
+	h2 := newHarness(t, config.Config{AIAPIKey: "ENVSECRET-AI"})
+	a2 := h2.user("admin@example.com", "ADMIN")
+	rec = h2.do(http.MethodGet, "/api/settings/ai", "", &a2)
+	wantStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "ENVSECRET") {
+		t.Fatalf("env key leaked: %s", rec.Body)
+	}
+	if got := decode[AISettings](t, rec); got.Source != "env" || got.APIKeySource != "env" || !got.Configured {
+		t.Fatalf("env: %+v", got)
+	}
+
+	// Members and anonymous callers are refused.
+	wantErrCode(t, h.do(http.MethodGet, "/api/settings/ai", "", &member), http.StatusForbidden, httpapi.CodeForbidden)
+	wantErrCode(t, h.do(http.MethodPost, "/api/settings/ai/verify", `{"provider":"fake"}`, &member), http.StatusForbidden, httpapi.CodeForbidden)
+	wantErrCode(t, h.do(http.MethodPut, "/api/settings/ai", `{"provider":"fake"}`, &member), http.StatusForbidden, httpapi.CodeForbidden)
+	wantStatus(t, h.do(http.MethodGet, "/api/settings/ai", "", nil), http.StatusUnauthorized)
+}
+
+func TestAISettingsVerify(t *testing.T) {
+	h := newHarness(t, config.Config{})
+	admin := h.user("admin@example.com", "ADMIN")
+	h.ai.status = 200
+	rec := h.do(http.MethodPost, "/api/settings/ai/verify", `{"provider":"anthropic","api_key":"sk-ant-good"}`, &admin)
+	wantStatus(t, rec, http.StatusOK)
+	if r := decode[AIVerifyResult](t, rec); !r.OK || h.ai.lastKey != "sk-ant-good" || strings.Contains(rec.Body.String(), "sk-ant") {
+		t.Fatalf("verify: %+v %s", r, rec.Body)
+	}
+	h.ai.status = 401
+	rec = h.do(http.MethodPost, "/api/settings/ai/verify", `{"provider":"anthropic","api_key":"sk-ant-bad"}`, &admin)
+	wantStatus(t, rec, http.StatusOK)
+	if r := decode[AIVerifyResult](t, rec); r.OK || r.Fields["api_key"].Message != "invalid API key" {
+		t.Fatalf("bad: %+v", r)
+	}
+	noCSRF := admin
+	noCSRF.csrf = "wrong"
+	wantErrCode(t, h.do(http.MethodPost, "/api/settings/ai/verify", `{"provider":"fake"}`, &noCSRF), http.StatusForbidden, httpapi.CodeCSRF)
+	wantErrCode(t, h.do(http.MethodPost, "/api/settings/ai/verify", `{"provider":"fake","x":1}`, &admin), http.StatusUnprocessableEntity, httpapi.CodeValidation)
+}
+
+func TestAISettingsPut(t *testing.T) {
+	h := newHarness(t, config.Config{})
+	ctx := context.Background()
+	admin := h.user("admin@example.com", "ADMIN")
+
+	// Verified key: sealed, audited by key name, effective at once.
+	h.ai.status = 200
+	rec := h.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"sk-ant-new-key","model":"claude-opus-5-5"}`, &admin)
+	wantStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "new-key") {
+		t.Fatalf("key echoed: %s", rec.Body)
+	}
+	if got := decode[AISettings](t, rec); got != (AISettings{Provider: "anthropic", Configured: true, Source: "db", Model: "claude-opus-5-5", APIKeySource: "db"}) {
+		t.Fatalf("put: %+v", got)
+	}
+	if h.ai.lastKey != "sk-ant-new-key" {
+		t.Fatal("key not verified before saving")
+	}
+	row, err := h.q.GetSetting(ctx, settings.KeyAIAPIKey)
+	if err != nil || bytes.Contains(row.ValueSealed, []byte("new-key")) || row.ValueSealed[0] != crypto.Version1 {
+		t.Fatalf("stored unsealed: %v", err)
+	}
+	eff, err := h.store.Effective(ctx)
+	if err != nil || eff.AIAPIKey.Value.Reveal() != "sk-ant-new-key" || eff.AIModel.Value != "claude-opus-5-5" {
+		t.Fatalf("effective: %v", err)
+	}
+	var audit string
+	var uid *string
+	if err := h.pool.QueryRow(ctx, `SELECT after::text, user_id::text FROM audit_log WHERE action = 'settings.ai'`).Scan(&audit, &uid); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(audit, "sk-ant") || !strings.Contains(audit, settings.KeyAIAPIKey) || uid == nil {
+		t.Fatalf("audit: %s user=%v", audit, uid)
+	}
+
+	// Rejected key: 422 fields.api_key, nothing stored.
+	h.ai.status = 401
+	rec = h.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"sk-ant-rejected"}`, &admin)
+	b := wantErrCode(t, rec, http.StatusUnprocessableEntity, httpapi.CodeValidation)
+	if b.Error.Fields["api_key"] != "invalid API key" || strings.Contains(rec.Body.String(), "rejected") {
+		t.Fatalf("rejected: %s", rec.Body)
+	}
+	// Network failure: 502, nothing stored.
+	h.ai.err = errors.New("network down")
+	wantErrCode(t, h.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"sk-ant-offline"}`, &admin), http.StatusBadGateway, httpapi.CodeUpstream)
+	h.ai.err = nil
+	if eff, _ := h.store.Effective(ctx); eff.AIAPIKey.Value.Reveal() != "sk-ant-new-key" {
+		t.Fatal("unverified key was stored")
+	}
+
+	// Validation (no probe call).
+	calls := h.ai.calls
+	for body, field := range map[string]string{
+		`{"provider":"openai","api_key":"k"}`:              "provider",
+		`{"api_key":"k"}`:                                  "provider",
+		`{"provider":"anthropic","api_key":"a b"}`:         "api_key",
+		`{"provider":"fake","model":"has space"}`:          "model",
+		`{"provider":"anthropic","api_key":"k","extra":1}`: "body",
+	} {
+		b := wantErrCode(t, h.do(http.MethodPut, "/api/settings/ai", body, &admin), http.StatusUnprocessableEntity, httpapi.CodeValidation)
+		if b.Error.Fields[field] == "" {
+			t.Fatalf("%s: fields %+v", body, b.Error.Fields)
+		}
+	}
+	if h.ai.calls != calls {
+		t.Fatal("probe called for invalid input")
+	}
+
+	// Switching to fake removes the stored key without probing.
+	rec = h.do(http.MethodPut, "/api/settings/ai", `{"provider":"fake","model":""}`, &admin)
+	wantStatus(t, rec, http.StatusOK)
+	if got := decode[AISettings](t, rec); got.Provider != "fake" || !got.Configured || got.APIKeySource != "" || got.Model != "" {
+		t.Fatalf("fake: %+v", got)
+	}
+	if _, ok, _ := h.store.Get(ctx, settings.KeyAIAPIKey); ok || h.ai.calls != calls {
+		t.Fatal("key kept or probe called for fake provider")
+	}
+}
+
+func TestAISettingsPutEnvConflict(t *testing.T) {
+	// AI_API_KEY in env also locks AI_PROVIDER (EnvFromConfig).
+	h := newHarness(t, config.Config{AIAPIKey: "env-key", AIModel: "env-model"})
+	admin := h.user("admin@example.com", "ADMIN")
+	for body, envVar := range map[string]string{
+		`{"api_key":"sk-ant-x"}`:   "AI_API_KEY",
+		`{"provider":"anthropic"}`: "AI_PROVIDER",
+		`{"model":"claude-other"}`: "AI_MODEL",
+	} {
+		b := wantErrCode(t, h.do(http.MethodPut, "/api/settings/ai", body, &admin), http.StatusConflict, httpapi.CodeConflict)
+		if !strings.Contains(b.Error.Message, envVar) || strings.Contains(b.Error.Message, "env-key") {
+			t.Fatalf("%s: %s", body, b.Error.Message)
+		}
+	}
+	if h.ai.calls != 0 {
+		t.Fatal("probe called")
+	}
+
+	// Default provider without an env key is not locked: only the key/model may conflict.
+	h2 := newHarness(t, config.Config{AIProvider: "anthropic"})
+	a2 := h2.user("admin@example.com", "ADMIN")
+	h2.ai.status = 200
+	wantStatus(t, h2.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"sk-ant-ok"}`, &a2), http.StatusOK)
+
+	// A non-default AI_PROVIDER is locked even without a key.
+	h3 := newHarness(t, config.Config{AIProvider: "fake"})
+	a3 := h3.user("admin@example.com", "ADMIN")
+	b := wantErrCode(t, h3.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"k"}`, &a3), http.StatusConflict, httpapi.CodeConflict)
+	if !strings.Contains(b.Error.Message, "AI_PROVIDER") {
+		t.Fatalf("message: %s", b.Error.Message)
+	}
+	rec := h3.do(http.MethodPut, "/api/settings/ai", `{"model":"claude-opus-5-5"}`, &a3)
+	wantStatus(t, rec, http.StatusOK)
+	if got := decode[AISettings](t, rec); got.Provider != "fake" || got.Model != "claude-opus-5-5" {
+		t.Fatalf("fake env: %+v", got)
+	}
+}
+
+func TestAISettingsPutKeepsConfiguredKey(t *testing.T) {
+	h := newHarness(t, config.Config{})
+	ctx := context.Background()
+	admin := h.user("admin@example.com", "ADMIN")
+
+	// No key configured yet: api_key stays required.
+	b := wantErrCode(t, h.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","model":"claude-opus-5-5"}`, &admin), http.StatusUnprocessableEntity, httpapi.CodeValidation)
+	if b.Error.Fields["api_key"] != "required" {
+		t.Fatalf("fields: %+v", b.Error.Fields)
+	}
+
+	h.ai.status = 200
+	wantStatus(t, h.do(http.MethodPut, "/api/settings/ai", `{"provider":"anthropic","api_key":"sk-ant-first","model":"claude-opus-5-5"}`, &admin), http.StatusOK)
+	sealed, err := h.q.GetSetting(ctx, settings.KeyAIAPIKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := h.ai.calls
+
+	// Model-only change: key kept (same sealed bytes), no re-verification, audit lists only the model.
+	for _, body := range []string{`{"provider":"anthropic","model":"claude-sonnet-5"}`, `{"provider":"anthropic","api_key":"","model":"claude-haiku-5"}`} {
+		rec := h.do(http.MethodPut, "/api/settings/ai", body, &admin)
+		wantStatus(t, rec, http.StatusOK)
+		if got := decode[AISettings](t, rec); !got.Configured || got.APIKeySource != "db" {
+			t.Fatalf("%s: %+v", body, got)
+		}
+	}
+	if h.ai.calls != calls {
+		t.Fatal("kept key was re-verified")
+	}
+	row, err := h.q.GetSetting(ctx, settings.KeyAIAPIKey)
+	if err != nil || !bytes.Equal(row.ValueSealed, sealed.ValueSealed) {
+		t.Fatalf("sealed key changed: %v", err)
+	}
+	eff, _ := h.store.Effective(ctx)
+	if eff.AIAPIKey.Value.Reveal() != "sk-ant-first" || eff.AIModel.Value != "claude-haiku-5" {
+		t.Fatalf("effective: model=%s", eff.AIModel.Value)
+	}
+	rows, err := h.pool.Query(ctx, `SELECT after::text FROM audit_log WHERE action = 'settings.ai' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var audits []string
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			t.Fatal(err)
+		}
+		audits = append(audits, a)
+	}
+	if len(audits) != 3 {
+		t.Fatalf("audits: %v", audits)
+	}
+	for _, a := range audits[1:] {
+		var v struct{ Saved, Deleted []string }
+		if err := json.Unmarshal([]byte(a), &v); err != nil || len(v.Saved) != 1 || v.Saved[0] != settings.KeyAIModel || len(v.Deleted) != 0 {
+			t.Fatalf("audit: %s", a)
+		}
+	}
+
+	// Key from env: also kept without sending it.
+	h2 := newHarness(t, config.Config{AIAPIKey: "env-key"})
+	a2 := h2.user("admin@example.com", "ADMIN")
+	rec := h2.do(http.MethodPut, "/api/settings/ai", `{"model":"claude-opus-5-5"}`, &a2)
+	wantStatus(t, rec, http.StatusOK)
+	if got := decode[AISettings](t, rec); got.APIKeySource != "env" || got.Model != "claude-opus-5-5" || h2.ai.calls != 0 {
+		t.Fatalf("env: %+v", got)
+	}
+}

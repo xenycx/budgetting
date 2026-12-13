@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -85,6 +86,10 @@ func (s *Service) Register(r *httpapi.Routes) {
 	r.Setup.POST("/credentials", s.saveCredentials)
 	r.Member.GET("/household", s.getHousehold)
 	r.Admin.PUT("/household", s.putHousehold)
+	// AI key after setup (the /api/setup/* writes close once an ADMIN exists).
+	r.Admin.GET("/settings/ai", s.getAISettings)
+	r.Admin.POST("/settings/ai/verify", s.verifyAI)
+	r.Admin.PUT("/settings/ai", s.putAISettings)
 }
 
 // ── status ────────────────────────────────────────────────────────────────
@@ -405,11 +410,15 @@ type credentialsReq struct {
 		ClientID     *string `json:"client_id"`
 		ClientSecret *string `json:"client_secret"`
 	} `json:"google"`
-	AI *struct {
-		Provider *string `json:"provider"`
-		APIKey   *string `json:"api_key"`
-		Model    *string `json:"model"`
-	} `json:"ai"`
+	AI *aiSettingsReq `json:"ai"`
+}
+
+// aiSettingsReq is the AI half of POST /api/setup/credentials and the body of
+// PUT /api/settings/ai.
+type aiSettingsReq struct {
+	Provider *string `json:"provider"`
+	APIKey   *string `json:"api_key"`
+	Model    *string `json:"model"`
 }
 
 type settingWrite struct {
@@ -457,54 +466,8 @@ func (s *Service) planCredentials(in credentialsReq) ([]settingWrite, error) {
 		}
 	}
 
-	if a := in.AI; a != nil {
-		provider := val(a.Provider)
-		switch {
-		case s.env.AIProvider != "":
-			if provider != "" {
-				conflicts = append(conflicts, "ai.provider (AI_PROVIDER)")
-			}
-			provider = s.env.AIProvider
-		case provider == ProviderAnthropic || provider == ProviderFake:
-			writes = append(writes, settingWrite{key: settings.KeyAIProvider, value: provider})
-		case provider == "":
-			fields["ai.provider"] = "required"
-		default:
-			fields["ai.provider"] = "must be anthropic or fake"
-		}
-		switch {
-		case s.env.AIAPIKey != "":
-			if given(a.APIKey) {
-				conflicts = append(conflicts, "ai.api_key (AI_API_KEY)")
-			}
-		case provider == ProviderFake:
-			writes = append(writes, settingWrite{key: settings.KeyAIAPIKey, delete: true})
-		case provider == ProviderAnthropic:
-			k := val(a.APIKey)
-			switch {
-			case k == "":
-				fields["ai.api_key"] = "required"
-			case strings.ContainsAny(k, " \t\r\n") || len(k) > 512:
-				fields["ai.api_key"] = "contains whitespace or is too long"
-			default:
-				writes = append(writes, settingWrite{key: settings.KeyAIAPIKey, value: k})
-			}
-		}
-		if a.Model != nil {
-			m := val(a.Model)
-			switch {
-			case s.env.AIModel != "":
-				if m != "" {
-					conflicts = append(conflicts, "ai.model (AI_MODEL)")
-				}
-			case len(m) > 128 || strings.ContainsAny(m, " \t\r\n"):
-				fields["ai.model"] = "invalid model id"
-			case m == "":
-				writes = append(writes, settingWrite{key: settings.KeyAIModel, delete: true})
-			default:
-				writes = append(writes, settingWrite{key: settings.KeyAIModel, value: m})
-			}
-		}
+	if in.AI != nil {
+		writes = append(writes, s.planAI(in.AI, "ai.", false, fields, &conflicts)...)
 	}
 
 	if len(conflicts) > 0 {
@@ -517,18 +480,68 @@ func (s *Service) planCredentials(in credentialsReq) ([]settingWrite, error) {
 	return writes, nil
 }
 
-func (s *Service) saveCredentials(c *gin.Context) {
-	var in credentialsReq
-	if !decodeStrict(c, &in) {
-		return
+// planAI validates the AI settings. Field errors and conflict labels are keyed
+// prefix+name (setup uses "ai.", the settings page none). With keepKey (a key
+// is already configured) an omitted or empty api_key for anthropic keeps the
+// stored key instead of being required.
+func (s *Service) planAI(a *aiSettingsReq, prefix string, keepKey bool, fields map[string]string, conflicts *[]string) []settingWrite {
+	var writes []settingWrite
+	provider := val(a.Provider)
+	switch {
+	case s.env.AIProvider != "":
+		if provider != "" {
+			*conflicts = append(*conflicts, prefix+"provider (AI_PROVIDER)")
+		}
+		provider = s.env.AIProvider
+	case provider == ProviderAnthropic || provider == ProviderFake:
+		writes = append(writes, settingWrite{key: settings.KeyAIProvider, value: provider})
+	case provider == "":
+		fields[prefix+"provider"] = "required"
+	default:
+		fields[prefix+"provider"] = "must be anthropic or fake"
 	}
-	writes, err := s.planCredentials(in)
-	if err != nil {
-		httpapi.Fail(c, err)
-		return
+	switch {
+	case s.env.AIAPIKey != "":
+		if given(a.APIKey) {
+			*conflicts = append(*conflicts, prefix+"api_key (AI_API_KEY)")
+		}
+	case provider == ProviderFake:
+		writes = append(writes, settingWrite{key: settings.KeyAIAPIKey, delete: true})
+	case provider == ProviderAnthropic:
+		k := val(a.APIKey)
+		switch {
+		case k == "" && keepKey:
+			// keep the configured key: no write, no re-verification
+		case k == "":
+			fields[prefix+"api_key"] = "required"
+		case strings.ContainsAny(k, " \t\r\n") || len(k) > 512:
+			fields[prefix+"api_key"] = "contains whitespace or is too long"
+		default:
+			writes = append(writes, settingWrite{key: settings.KeyAIAPIKey, value: k})
+		}
 	}
-	ctx := c.Request.Context()
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	if a.Model != nil {
+		m := val(a.Model)
+		switch {
+		case s.env.AIModel != "":
+			if m != "" {
+				*conflicts = append(*conflicts, prefix+"model (AI_MODEL)")
+			}
+		case len(m) > 128 || strings.ContainsAny(m, " \t\r\n"):
+			fields[prefix+"model"] = "invalid model id"
+		case m == "":
+			writes = append(writes, settingWrite{key: settings.KeyAIModel, delete: true})
+		default:
+			writes = append(writes, settingWrite{key: settings.KeyAIModel, value: m})
+		}
+	}
+	return writes
+}
+
+// applyWrites stores (sealed) or deletes the planned settings in one
+// transaction and audits the key names only, never values.
+func (s *Service) applyWrites(ctx context.Context, writes []settingWrite, userID *uuid.UUID, action string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		st := s.settings.WithTx(tx)
 		var saved, deleted []string
 		for _, w := range writes {
@@ -546,10 +559,23 @@ func (s *Service) saveCredentials(c *gin.Context) {
 		}
 		after, _ := json.Marshal(map[string][]string{"saved": saved, "deleted": deleted}) // key names only, never values
 		return dbq.New(tx).InsertAudit(ctx, dbq.InsertAuditParams{
-			Actor: "user", Action: "setup.credentials", Entity: "app_settings", After: after,
+			UserID: userID, Actor: "user", Action: action, Entity: "app_settings", After: after,
 		})
 	})
+}
+
+func (s *Service) saveCredentials(c *gin.Context) {
+	var in credentialsReq
+	if !decodeStrict(c, &in) {
+		return
+	}
+	writes, err := s.planCredentials(in)
 	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	ctx := c.Request.Context()
+	if err := s.applyWrites(ctx, writes, nil, "setup.credentials"); err != nil {
 		httpapi.Fail(c, err)
 		return
 	}
@@ -559,6 +585,121 @@ func (s *Service) saveCredentials(c *gin.Context) {
 		return
 	}
 	httpapi.OK(c, st)
+}
+
+// ── AI settings (admin, after setup) ──────────────────────────────────────
+
+// AISettings is the body of GET/PUT /api/settings/ai. It never carries the key.
+type AISettings struct {
+	Provider     string          `json:"provider"`
+	Configured   bool            `json:"configured"`
+	Source       settings.Source `json:"source"`
+	Model        string          `json:"model"`
+	APIKeySource settings.Source `json:"api_key_source"`
+}
+
+// AISettings reports the effective AI configuration without any secret.
+func (s *Service) AISettings(ctx context.Context) (AISettings, error) {
+	st, err := s.Status(ctx)
+	if err != nil {
+		return AISettings{}, err
+	}
+	return AISettings{
+		Provider: st.AI.Provider, Configured: st.AI.Configured, Source: st.AI.Source,
+		Model: st.AI.Model, APIKeySource: st.AI.APIKeySource,
+	}, nil
+}
+
+func (s *Service) getAISettings(c *gin.Context) {
+	out, err := s.AISettings(c.Request.Context())
+	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	httpapi.OK(c, out)
+}
+
+// putAISettings validates like the AI half of POST /api/setup/credentials,
+// verifies a new Anthropic key before storing it, then seals and audits.
+// The agent reads settings.Effective on every message, so the new key is
+// used from the next message on without a restart.
+func (s *Service) putAISettings(c *gin.Context) {
+	var in aiSettingsReq
+	if !decodeStrict(c, &in) {
+		return
+	}
+	ctx := c.Request.Context()
+	eff, err := s.settings.Effective(ctx)
+	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	fields := map[string]string{}
+	var conflicts []string
+	writes := s.planAI(&in, "", eff.AIAPIKey.Set, fields, &conflicts)
+	if len(conflicts) > 0 {
+		httpapi.Fail(c, httpapi.NewError(http.StatusConflict, httpapi.CodeConflict,
+			"these values come from the environment (.env) and cannot be changed here: "+strings.Join(conflicts, ", ")))
+		return
+	}
+	if len(fields) > 0 {
+		httpapi.Fail(c, httpapi.Validation(fields))
+		return
+	}
+	if writes, err = s.dropUnchanged(ctx, writes); err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	for _, w := range writes {
+		if w.key != settings.KeyAIAPIKey || w.delete {
+			continue
+		}
+		// Only a new Anthropic key is written; probe it outside any transaction.
+		res, err := s.VerifyAI(ctx, ProviderAnthropic, w.value)
+		if err != nil {
+			httpapi.Fail(c, err)
+			return
+		}
+		if !res.OK {
+			httpapi.Fail(c, httpapi.Validation(map[string]string{"api_key": res.Fields["api_key"].Message}))
+			return
+		}
+	}
+	if len(writes) > 0 {
+		uid := auth.MustUser(c).ID
+		if err := s.applyWrites(ctx, writes, &uid, "settings.ai"); err != nil {
+			httpapi.Fail(c, err)
+			return
+		}
+	}
+	out, err := s.AISettings(ctx)
+	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	httpapi.OK(c, out)
+}
+
+// dropUnchanged removes provider/model writes that would not change the
+// stored value (and deletes of keys that are not stored), so the audit lists
+// only what really changed. API key writes are always kept (and verified).
+func (s *Service) dropUnchanged(ctx context.Context, writes []settingWrite) ([]settingWrite, error) {
+	out := writes[:0]
+	for _, w := range writes {
+		if w.key != settings.KeyAIAPIKey {
+			cur, ok, err := s.settings.Get(ctx, w.key)
+			if err != nil {
+				return nil, err
+			}
+			if (w.delete && !ok) || (!w.delete && ok && cur == w.value) {
+				continue
+			}
+		}
+		out = append(out, w)
+	}
+	return out, nil
 }
 
 // ── household (step 3) ────────────────────────────────────────────────────

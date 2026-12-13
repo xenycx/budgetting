@@ -236,41 +236,122 @@ Ends the session and clears both cookies. 204. Without a session → 401; bad to
 
 ---
 
-## Members (household whitelist) — admin
+## Members (household list)
 
-A MEMBER can sign in only while their email is on the list. Emails are trimmed and lower-cased.
+`GET` is open to every signed-in member (Family page); `POST`, `PATCH` and `DELETE` are admin only (+ CSRF). Emails are trimmed and lower-cased.
 
-### GET /api/members
+**Roles.** `ADMIN` manages members, household settings and AI settings, and signs in without a whitelist row. `MEMBER` can sign in only while their email is on the whitelist. The household always keeps **at least one ADMIN**; there may be several. Role changes and removals lock every ADMIN row first, so two admins demoting or removing each other at the same moment cannot leave zero.
+
+### GET /api/members — member
 
 ```json
 {
   "items": [
-    {"email": "admin@example.com", "status": "active", "role": "ADMIN", "name": "Nino", "avatar_url": "https://…", "user_id": "6f1c…", "joined_at": "2026-12-13T16:30:00+04:00"},
+    {"email": "admin@example.com", "status": "active", "role": "ADMIN", "name": "Nino", "avatar_url": "https://…", "user_id": "6f1c…", "joined_at": "2026-12-13T16:30:00+04:00", "you": true},
     {"email": "giorgi@example.com", "status": "active", "role": "MEMBER", "name": "Giorgi", "user_id": "a2b9…", "invited_at": "2026-12-13T16:35:00+04:00", "joined_at": "2026-12-14T09:10:00+04:00"},
     {"email": "ana@example.com", "status": "invited", "invited_at": "2026-12-13T16:36:00+04:00"}
   ]
 }
 ```
 
-Order: ADMIN, active members, pending invitations. Optional keys are omitted when empty (`role`, `name`, `avatar_url`, `user_id`, `invited_at`, `joined_at`).
+Order: ADMINs, active members, pending invitations. `you: true` marks the caller's own item (omitted on all others). Optional keys are omitted when empty (`role`, `name`, `avatar_url`, `user_id`, `invited_at`, `joined_at`, `you`). The same list is returned to ADMINs and MEMBERs.
 
-### POST /api/members
+### POST /api/members — admin
 
 ```json
 {"email": "ana@example.com"}
 ```
 
 201 → one item (`status: "invited"`). Re-inviting a previously removed member whose account was kept returns `status: "active"` with their `user_id` (they can sign in again).
-422 `fields.email` for an invalid address (display names like `Ana <a@x.ge>` are rejected); 409 `conflict` if the email is already invited or already a member/the admin. Audited (`member.invite`).
+422 `fields.email` for an invalid address (display names like `Ana <a@x.ge>` are rejected); 409 `conflict` if the email is already invited or already a member/an admin. Audited (`member.invite`).
 
-### DELETE /api/members/:email
+### PATCH /api/members/:email — admin
 
-204. Removes the invitation or the member:
+Changes the role of an **active** member (someone who has signed in).
 
-- whitelist row, all sessions and the stored Google token are deleted at once (the member is signed out immediately and cannot sign in again);
+```json
+{"role": "ADMIN"}
+```
+
+200 → the updated item:
+
+```json
+{"email": "giorgi@example.com", "status": "active", "role": "ADMIN", "name": "Giorgi", "user_id": "a2b9…", "invited_at": "2026-12-13T16:35:00+04:00", "joined_at": "2026-12-14T09:10:00+04:00"}
+```
+
+- `role` must be exactly `ADMIN` or `MEMBER`; anything else, a missing `role` or unknown keys → 422 (`fields.role` / `fields.body`).
+- Same role as now → 200, nothing changes (no audit).
+- Demoting to `MEMBER` adds the person to the whitelist (if not already there), so they can still sign in. Promoting keeps any whitelist row (not needed by ADMINs).
+- The change is live on the next request (the role is read from the database on every request). The target's sessions are also ended, so they sign in again with the new role. When an admin demotes **themselves** their own session is kept; the UI should reload `GET /api/me` and leave admin screens.
+- An admin may demote themselves only while another ADMIN exists.
+- Audited (`member.role`, `before`/`after`: `{"email": "…", "role": "MEMBER"}` → `{"email": "…", "role": "ADMIN"}`).
+
+Errors:
+
+| Status | Code | When |
+|---|---|---|
+| 409 | `conflict` | demoting the last ADMIN — message `the household needs at least one admin` |
+| 409 | `conflict` | the email is only invited (has not signed in yet): `only active members can change role: this person is invited but has not signed in yet` |
+| 404 | `not_found` | neither invited nor an active member (also a removed member kept only for history) |
+| 422 | `validation` | invalid email in the path, bad body |
+| 403 | `forbidden` | caller is a MEMBER (or lost the ADMIN role a moment ago) |
+
+### DELETE /api/members/:email — admin
+
+204. Removes the invitation, the member or another admin:
+
+- whitelist row, all sessions and the stored Google token are deleted at once (the person is signed out immediately and cannot sign in again);
 - the user row is deleted too (with their preferences, pending agent actions and calendar links) **unless ledger rows still reference it** (transactions, income rules, goal contributions): then the row is kept so household history keeps its author, and the person no longer appears in the list.
+- Removing another **ADMIN** is allowed while at least one other ADMIN remains (the caller always counts, so in practice this only fails in a race). The admin is first turned into a MEMBER, then removed as above; if the row has to be kept it stays a MEMBER without a whitelist row.
 
-Errors: 403 when removing yourself or an ADMIN; 404 when the email is neither invited nor an active member; 422 invalid email. Audited (`member.remove`, with `user_deleted: true|false`).
+Errors: 403 when removing yourself; 409 `conflict` (`the household needs at least one admin`) if no other ADMIN would remain; 404 when the email is neither invited nor an active member; 422 invalid email. Audited (`member.remove`, with `user_deleted: true|false`, and `role: "ADMIN"` when an admin was removed).
+
+---
+
+## AI settings — admin
+
+`/api/setup/*` closes once the first ADMIN exists; these endpoints let admins change the AI provider, key and model afterwards. The key is never returned, in whole or in part. The agent reads the settings on every message, so a new key is used from the next message on (no restart).
+
+### GET /api/settings/ai — admin
+
+```json
+{"provider": "anthropic", "configured": true, "source": "db", "model": "claude-opus-5-5", "api_key_source": "db"}
+```
+
+- `source`: where the key comes from (`env`, `db`, `""`); for the `fake` provider, where the provider setting comes from.
+- `api_key_source`: `env` (locked, set in `.env`), `db` (saved here or by the wizard), `""` (none).
+- `configured`: a key is present or the provider is `fake`.
+- `Cache-Control: no-store`. MEMBER → 403.
+
+### POST /api/settings/ai/verify — admin
+
+Same request and response as `POST /api/setup/verify/ai` (empty `api_key` checks the configured key; 422 unknown provider; 502 `upstream` on network errors).
+
+```json
+{"provider": "anthropic", "api_key": "sk-ant-…"}
+```
+
+```json
+{"ok": true, "provider": "anthropic", "fields": {"api_key": {"ok": true, "message": "valid"}}}
+```
+
+### PUT /api/settings/ai — admin
+
+```json
+{"provider": "anthropic", "api_key": "sk-ant-…", "model": "claude-opus-5-5"}
+```
+
+Same rules as the `ai` object of `POST /api/setup/credentials`:
+
+- `provider` (`anthropic` | `fake`) is required unless the environment sets it. `model` is optional; `""` clears it. Unknown keys → 422 `fields.body`.
+- `api_key`: omitted or `""` with provider `anthropic` **keeps the configured key** (stored or from env) — no re-verification, only provider/model are updated (e.g. `{"provider": "anthropic", "model": "claude-sonnet-5"}`). If no key is configured yet, `api_key` is required (422 `fields.api_key: "required"`).
+- A field the environment already provides must be omitted: sending it → 409 `conflict`, message names the variable, e.g. `these values come from the environment (.env) and cannot be changed here: api_key (AI_API_KEY)`. Note that `AI_API_KEY` in env also locks the provider.
+- A new Anthropic key is **verified before saving** (`GET /v1/models`): if Anthropic rejects it → 422 `{"fields": {"api_key": "invalid API key"}}` (or `key is not permitted to use the API`); network failure or an odd status → 502 `upstream`. Nothing is stored in either case.
+- `provider: "fake"` removes the stored key (no verification).
+- Validation errors are keyed `provider`, `api_key`, `model`.
+- Stored sealed (AES-256-GCM); audited as `settings.ai` with key names only, listing just what changed (`{"saved": ["ai.provider", "ai.api_key"], "deleted": []}`; a model-only change → `{"saved": ["ai.model"], "deleted": null}`). Values equal to the stored ones are not rewritten; nothing changed → no audit row.
+
+200 → the same body as `GET /api/settings/ai`.
 
 ---
 
@@ -287,13 +368,16 @@ Creates the defaults on first read (locale from the user):
   "widgets": {"hero": true, "budget": true, "recent": true, "upcoming": true},
   "locale": "ka",
   "display_currency": "GEL",
+  "onboarding_done": false,
   "updated_at": "2026-12-13T16:30:00+04:00"
 }
 ```
 
+`onboarding_done` is read-only here (the first-run guide was finished or skipped); set it with `POST /api/preferences/onboarding`. Users who existed before migration 000062 start with `true`.
+
 ### PUT /api/preferences
 
-Full document (every key required; `updated_at` must not be sent):
+Full document (every key required; `updated_at` and `onboarding_done` must not be sent):
 
 ```json
 {
@@ -307,7 +391,7 @@ Full document (every key required; `updated_at` must not be sent):
 
 | Key | Values |
 |---|---|
-| `theme` | `obsidian` `dusk` `wine` `sea` `moss` |
+| `theme` | `obsidian` `dusk` `wine` `sea` `moss` `honey` `plum` `river` `snow` `contrast` |
 | `chart.metric` | `daily` `pace` |
 | `chart.type` | `area` `line` `bars` |
 | `widgets.{hero,budget,recent,upcoming}` | boolean |
@@ -318,8 +402,13 @@ Full document (every key required; `updated_at` must not be sent):
 
 ```json
 {"error": {"code": "validation", "message": "invalid input", "fields": {
-  "theme": "must be one of obsidian, dusk, wine, sea, moss",
+  "theme": "must be one of obsidian, dusk, wine, sea, moss, honey, plum, river, snow, contrast",
   "chart.x": "unknown field",
   "widgets.hero": "must be a boolean",
   "locale": "required"}}}
 ```
+
+### POST /api/preferences/onboarding — member (CSRF)
+
+`{"done": true}` marks the first-run guide finished or skipped; `{"done": false}` shows it again (Settings → "Show the guide again").
+200 → the preferences document. 422 `fields.done` when `done` is missing or not a boolean, or the body has other keys.

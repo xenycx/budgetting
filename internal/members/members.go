@@ -1,5 +1,5 @@
 // Package members is the admin-managed household whitelist (PLAN.md §1, §5):
-// GET/POST/DELETE /api/members.
+// GET /api/members (any member), POST/PATCH/DELETE /api/members (admin).
 //
 // Membership model: a MEMBER may sign in only while their email is on
 // member_whitelist (the row is kept after they join; googleauth re-checks it
@@ -9,6 +9,11 @@
 // (transactions, income rules, goal contributions…) point at the user, the row
 // is kept so household history stays intact; the user simply cannot sign in
 // and no longer appears in the list until re-invited.
+//
+// Roles: ADMINs sign in without a whitelist row; a MEMBER needs one. The
+// household always keeps at least one ADMIN: role changes and removals lock
+// every ADMIN row (SELECT … FOR UPDATE) before counting, so two admins
+// demoting or removing each other at once cannot leave zero.
 package members
 
 import (
@@ -53,12 +58,17 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
 	return &Service{pool: pool, log: log}
 }
 
-// Register mounts the admin-only routes.
+// Register mounts the routes: the list is readable by every member (Family
+// page), changes are admin-only.
 func (s *Service) Register(r *httpapi.Routes) {
-	r.Admin.GET("/members", s.list)
+	r.Member.GET("/members", s.list)
 	r.Admin.POST("/members", s.add)
+	r.Admin.PATCH("/members/:email", s.setRole)
 	r.Admin.DELETE("/members/:email", s.remove)
 }
+
+// lastAdminMsg is the 409 message when a change would leave no ADMIN.
+const lastAdminMsg = "the household needs at least one admin"
 
 // Member is one list item.
 type Member struct {
@@ -70,6 +80,7 @@ type Member struct {
 	UserID    *uuid.UUID `json:"user_id,omitempty"`
 	InvitedAt *time.Time `json:"invited_at,omitempty"`
 	JoinedAt  *time.Time `json:"joined_at,omitempty"`
+	You       bool       `json:"you,omitempty"`
 }
 
 func fromUser(u dbq.User) Member {
@@ -93,6 +104,7 @@ func normalizeEmail(raw string) (string, bool) {
 
 func (s *Service) list(c *gin.Context) {
 	ctx := c.Request.Context()
+	me := auth.MustUser(c).ID
 	q := dbq.New(s.pool)
 	users, err := q.ListUsers(ctx)
 	if err != nil {
@@ -118,6 +130,7 @@ func (s *Service) list(c *gin.Context) {
 		if onList {
 			m.InvitedAt = &at
 		}
+		m.You = u.ID == me
 		delete(invited, u.Email)
 		items = append(items, m)
 	}
@@ -218,6 +231,10 @@ func (s *Service) remove(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		admins, err := lockAdmins(ctx, tx, p.ID)
+		if err != nil {
+			return err
+		}
 		q := dbq.New(tx)
 		onList, err := q.IsWhitelisted(ctx, email)
 		if err != nil {
@@ -228,16 +245,28 @@ func (s *Service) remove(c *gin.Context) {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if hasUser && u.Role == auth.RoleAdmin {
-			return httpapi.NewError(http.StatusForbidden, httpapi.CodeForbidden, "the admin cannot be removed")
-		}
-		if !onList {
+		isAdmin := hasUser && u.Role == auth.RoleAdmin
+		if !onList && !isAdmin {
 			return httpapi.ErrNotFound // not invited, not an active member
 		}
-		if err := q.RemoveWhitelist(ctx, email); err != nil {
-			return err
-		}
 		audit := map[string]any{"email": email, "user_deleted": false}
+		if isAdmin {
+			if len(admins) <= 1 { // only reachable through a concurrent change
+				return httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, lastAdminMsg)
+			}
+			// DeleteUser never deletes an ADMIN row: demote first, then remove
+			// like any member (a kept row stays a MEMBER without whitelist row,
+			// so it cannot sign in).
+			if err := setUserRole(ctx, tx, u.ID, auth.RoleMember); err != nil {
+				return err
+			}
+			audit["role"] = auth.RoleAdmin
+		}
+		if onList {
+			if err := q.RemoveWhitelist(ctx, email); err != nil {
+				return err
+			}
+		}
 		if hasUser {
 			if err := q.DeleteUserSessions(ctx, u.ID); err != nil {
 				return err
@@ -262,6 +291,138 @@ func (s *Service) remove(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+type roleReq struct {
+	Role *string `json:"role"`
+}
+
+// setRole is PATCH /api/members/:email {"role": "ADMIN"|"MEMBER"}.
+//
+// Only active members (a user row that is ADMIN or on the whitelist) can
+// change role. A demoted user gets a whitelist row so they can still sign in;
+// a promoted user keeps theirs (ADMINs do not need it). The role is loaded
+// from users on every request, so the change is live at once; the target's
+// other sessions are still ended (not the caller's own when self-demoting).
+func (s *Service) setRole(c *gin.Context) {
+	email, ok := normalizeEmail(c.Param("email"))
+	if !ok {
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"email": "must be a valid email address"}))
+		return
+	}
+	var in roleReq
+	dec := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || dec.More() {
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"body": "expected {\"role\": \"ADMIN\"|\"MEMBER\"}"}))
+		return
+	}
+	if in.Role == nil || (*in.Role != auth.RoleAdmin && *in.Role != auth.RoleMember) {
+		httpapi.Fail(c, httpapi.Validation(map[string]string{"role": "must be ADMIN or MEMBER"}))
+		return
+	}
+	role := *in.Role
+	ctx := c.Request.Context()
+	p := auth.MustUser(c)
+	var out Member
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		admins, err := lockAdmins(ctx, tx, p.ID)
+		if err != nil {
+			return err
+		}
+		q := dbq.New(tx)
+		onList, err := q.IsWhitelisted(ctx, email)
+		if err != nil {
+			return err
+		}
+		u, err := q.GetUserByEmail(ctx, email)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows) && onList:
+			return httpapi.NewError(http.StatusConflict, httpapi.CodeConflict,
+				"only active members can change role: this person is invited but has not signed in yet")
+		case errors.Is(err, pgx.ErrNoRows):
+			return httpapi.ErrNotFound
+		case err != nil:
+			return err
+		case u.Role != auth.RoleAdmin && !onList:
+			return httpapi.ErrNotFound // removed member kept only for history
+		}
+		before := u.Role
+		if role != before {
+			if role == auth.RoleMember {
+				if len(admins) <= 1 {
+					return httpapi.NewError(http.StatusConflict, httpapi.CodeConflict, lastAdminMsg)
+				}
+				if !onList {
+					inviter := p.ID
+					if _, err := q.AddWhitelist(ctx, dbq.AddWhitelistParams{Email: u.Email, InvitedBy: &inviter}); err != nil {
+						return err
+					}
+				}
+			}
+			if err := setUserRole(ctx, tx, u.ID, role); err != nil {
+				return err
+			}
+			if u.ID != p.ID {
+				if err := q.DeleteUserSessions(ctx, u.ID); err != nil {
+					return err
+				}
+			}
+			b, _ := json.Marshal(map[string]string{"email": u.Email, "role": before})
+			a, _ := json.Marshal(map[string]string{"email": u.Email, "role": role})
+			actor := p.ID
+			if err := q.InsertAudit(ctx, dbq.InsertAuditParams{
+				UserID: &actor, Actor: "user", Action: "member.role", Entity: "member", EntityID: u.Email, Before: b, After: a,
+			}); err != nil {
+				return err
+			}
+			u.Role = role
+		}
+		out = fromUser(u)
+		out.You = u.ID == p.ID
+		wl, err := q.ListWhitelist(ctx)
+		if err != nil {
+			return err
+		}
+		for _, w := range wl {
+			if w.Email == u.Email {
+				at := w.CreatedAt
+				out.InvitedAt = &at
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		httpapi.Fail(c, err)
+		return
+	}
+	httpapi.OK(c, out)
+}
+
+// lockAdmins locks every ADMIN row for the rest of the transaction and
+// returns their ids. A concurrent role change or removal waits here, and rows
+// demoted meanwhile drop out of the result. If the caller is no longer an
+// ADMIN (demoted by another admin a moment ago) the change is refused.
+func lockAdmins(ctx context.Context, tx pgx.Tx, caller uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, "SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id FOR UPDATE")
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if id == caller {
+			return ids, nil
+		}
+	}
+	return nil, httpapi.NewError(http.StatusForbidden, httpapi.CodeForbidden, "admin role required")
+}
+
+func setUserRole(ctx context.Context, tx pgx.Tx, id uuid.UUID, role string) error {
+	_, err := tx.Exec(ctx, "UPDATE users SET role = $2 WHERE id = $1", id, role)
+	return err
 }
 
 // deleteIfUnreferenced deletes the MEMBER row inside a savepoint; a foreign-key
